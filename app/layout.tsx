@@ -6,6 +6,7 @@ import { ClerkProvider } from "@clerk/nextjs";
 import { cn } from "@/lib/utils";
 import { Suspense } from "react";
 import { Header } from "@/components/Header";
+import { AppLoading } from "@/components/AppLoading";
 import { Footer } from "@/components/Footer";
 
 const geist = Geist({subsets:['latin'],variable:'--font-sans'});
@@ -35,7 +36,7 @@ export default function RootLayout({
           enableSystem
           disableTransitionOnChange
         >
-          <Suspense fallback={<div>Carregando aplicação...</div>}>
+          <Suspense fallback={<AppLoading />}>
             <ClerkProvider dynamic>
               <Header />
               {children}

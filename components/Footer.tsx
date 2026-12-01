@@ -1,6 +1,6 @@
 export function Footer() {
   return (
-    <footer className="border-t bg-background/70">
+    <footer className="border-t">
       <div className="container mx-auto px-4 py-6 text-center text-sm text-muted-foreground">
         Projeto feito de maneira independente. Encontrou algum erro? Envie um e-mail para {" "}
         <a

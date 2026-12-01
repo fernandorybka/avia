@@ -57,7 +57,7 @@ export default async function AdminPage() {
   const visibleCards = cards.filter((card) => permissions.has(card.permission));
 
   return (
-    <div className="min-h-screen bg-background pb-20 overflow-x-hidden">
+    <div className="min-h-screen pb-20 overflow-x-hidden">
       <main className="container mx-auto px-4 pt-28">
         <div className="max-w-4xl mx-auto space-y-8">
           <div className="flex items-center gap-4">

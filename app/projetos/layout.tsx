@@ -8,7 +8,7 @@ import { ProjectsRouteSkeleton } from "@/components/projects/ProjectSkeletons";
 // The frame renders at once; the access check (and everything below it) streams inside Suspense.
 export default function ProjectsLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="min-h-screen bg-background pb-20 overflow-x-hidden">
+    <div className="min-h-screen pb-20 overflow-x-hidden">
       <main className="container mx-auto px-4 pt-24">
         <div className="max-w-5xl mx-auto space-y-5">
           <Suspense fallback={<ProjectsRouteSkeleton />}>

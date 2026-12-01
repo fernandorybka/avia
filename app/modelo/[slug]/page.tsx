@@ -23,7 +23,7 @@ export default async function ModeloPage({ params }: { params: Promise<{ slug: s
   const { template, placeholders, pastGenerations, groupOrder } = result;
 
   return (
-    <div className="min-h-screen bg-background pb-20">
+    <div className="min-h-screen pb-20">
       <main className="container mx-auto px-4 pt-28">
         <TemplateForm 
           templateId={template.id} 

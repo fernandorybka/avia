@@ -38,7 +38,7 @@ const steps = [
 
 export default function AjudaPage() {
   return (
-    <div className="min-h-screen bg-background pb-28 overflow-x-hidden">
+    <div className="min-h-screen pb-28 overflow-x-hidden">
       <main className="container mx-auto px-4 pt-28">
         <div className="max-w-4xl mx-auto space-y-16">
 

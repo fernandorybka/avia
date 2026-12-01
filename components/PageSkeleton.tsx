@@ -16,7 +16,7 @@ function PageFrame({
   children: React.ReactNode;
 }) {
   return (
-    <div className="min-h-screen bg-background pb-20 overflow-x-hidden">
+    <div className="min-h-screen pb-20 overflow-x-hidden">
       <main className="container mx-auto px-4 pt-28">
         <LoadingRegion className={cn(width && "mx-auto space-y-8", width && WIDTHS[width])}>
           {heading && (

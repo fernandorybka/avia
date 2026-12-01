@@ -9,7 +9,7 @@ import { MerchRouteSkeleton } from "@/components/merch/MerchSkeletons";
 // The heading renders at once; the access check, tabs and content stream inside Suspense
 export default function MerchLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="min-h-screen bg-background pb-20 overflow-x-hidden">
+    <div className="min-h-screen pb-20 overflow-x-hidden">
       <main className="container mx-auto px-4 pt-24">
         <div className="max-w-3xl mx-auto space-y-5">
           <div className="flex items-center gap-3">

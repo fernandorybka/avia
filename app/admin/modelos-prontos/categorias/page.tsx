@@ -11,7 +11,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { isCurrentUserAdmin } from "@/lib/admin";
+import { can } from "@/lib/authz";
 import {
   createPreparedTemplateCategoryAction,
   deletePreparedTemplateCategoryAction,
@@ -30,7 +30,7 @@ type Props = {
 
 export default async function AdminPreparedTemplateCategoriesPage({ searchParams }: Props) {
   await connection();
-  const canAccess = await isCurrentUserAdmin();
+  const canAccess = await can("prepared_templates:manage");
 
   if (!canAccess) {
     notFound();

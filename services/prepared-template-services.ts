@@ -3,7 +3,7 @@ import { and, desc, eq, or, sql } from "drizzle-orm";
 import { unstable_cache } from "next/cache";
 import { db } from "@/db";
 import { preparedTemplateCategories, preparedTemplates } from "@/db/schema";
-import { isCurrentUserAdmin } from "@/lib/admin";
+import { can } from "@/lib/authz";
 
 export async function getPublicPreparedTemplates() {
   const cachedFn = unstable_cache(
@@ -37,9 +37,9 @@ export async function getPreparedTemplateForCurrentUser(templateId: string) {
     return null;
   }
 
-  const isAdmin = await isCurrentUserAdmin();
+  const canManage = await can("prepared_templates:manage");
 
-  if (isAdmin) {
+  if (canManage) {
     const [template] = await db
       .select()
       .from(preparedTemplates)

@@ -5,7 +5,7 @@ import { auth } from "@clerk/nextjs/server";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { projects } from "@/db/schema";
-import { canCurrentUserManageProjects } from "@/lib/admin";
+import { can } from "@/lib/authz";
 import { canAccessProject } from "@/lib/project-access";
 
 /** Thrown when the person can't use the module or the project isn't theirs. Never reveals which. */
@@ -15,17 +15,17 @@ export class ProjectAccessError extends Error {
   }
 }
 
-/** Signed-in person on the PROJECT_MANAGER_EMAILS list. Returns their Clerk userId. */
+/** Signed-in person with the projects:use permission. Returns their Clerk userId. */
 export const requireProjectManager = cache(async (): Promise<string> => {
   const { userId } = await auth();
-  if (!userId || !(await canCurrentUserManageProjects())) {
+  if (!userId || !(await can("projects:use"))) {
     throw new ProjectAccessError();
   }
   return userId;
 });
 
 /**
- * The single gate for anything inside a project: manager list + ownership.
+ * The single gate for anything inside a project: projects:use + ownership.
  * Every query that follows must also filter by the returned project id.
  * Actions use this uncached version so a rename is never answered with a stale row.
  */

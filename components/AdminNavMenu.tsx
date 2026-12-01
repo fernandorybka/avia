@@ -5,7 +5,19 @@ import { useEffect, useRef } from "react";
 import { ChevronDown } from "lucide-react";
 import { navItemClass } from "./nav-styles";
 
-export function AdminNavMenu() {
+export type AdminAccess = { canManageTemplates: boolean; canManageUsers: boolean };
+
+const linkClass = "block rounded-md px-3 py-2 text-sm transition-colors hover:bg-primary/10 hover:text-primary";
+
+export const ADMIN_LINKS: { href: string; label: string; show: (access: AdminAccess) => boolean }[] = [
+  { href: "/admin", label: "Painel Admin", show: () => true },
+  { href: "/admin/usuarios", label: "Usuários e acessos", show: (a) => a.canManageUsers },
+  { href: "/admin/modelos-prontos", label: "Modelos Prontos", show: (a) => a.canManageTemplates },
+  { href: "/admin/modelos-prontos/lote", label: "Publicação em Lote", show: (a) => a.canManageTemplates },
+  { href: "/admin/modelos-prontos/categorias", label: "Categorias de Modelos", show: (a) => a.canManageTemplates },
+];
+
+export function AdminNavMenu(access: AdminAccess) {
   const detailsRef = useRef<HTMLDetailsElement>(null);
 
   useEffect(() => {
@@ -51,30 +63,11 @@ export function AdminNavMenu() {
         </span>
       </summary>
       <div className="absolute right-0 mt-2 w-56 rounded-lg border bg-background shadow-lg p-1">
-        <Link href="/admin" onClick={closeMenu} className="block rounded-md px-3 py-2 text-sm transition-colors hover:bg-primary/10 hover:text-primary">
-          Painel Admin
-        </Link>
-        <Link
-          href="/admin/modelos-prontos"
-          onClick={closeMenu}
-          className="block rounded-md px-3 py-2 text-sm transition-colors hover:bg-primary/10 hover:text-primary"
-        >
-          Modelos Prontos
-        </Link>
-        <Link
-          href="/admin/modelos-prontos/lote"
-          onClick={closeMenu}
-          className="block rounded-md px-3 py-2 text-sm transition-colors hover:bg-primary/10 hover:text-primary"
-        >
-          Publicação em Lote
-        </Link>
-        <Link
-          href="/admin/modelos-prontos/categorias"
-          onClick={closeMenu}
-          className="block rounded-md px-3 py-2 text-sm transition-colors hover:bg-primary/10 hover:text-primary"
-        >
-          Categorias de Modelos
-        </Link>
+        {ADMIN_LINKS.filter((link) => link.show(access)).map((link) => (
+          <Link key={link.href} href={link.href} onClick={closeMenu} className={linkClass}>
+            {link.label}
+          </Link>
+        ))}
       </div>
     </details>
   );

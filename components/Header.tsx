@@ -2,17 +2,20 @@ import Link from "next/link";
 import { Button } from "./ui/button";
 import { UserButton, SignInButton, SignedIn, SignedOut } from "@clerk/nextjs";
 import { ThemeToggle } from "./ThemeToggle";
-import { canCurrentUserAccessMerch, canCurrentUserManageProjects, isCurrentUserAdmin } from "@/lib/admin";
+import { getCurrentUserPermissions } from "@/lib/authz";
 import { AdminNavMenu } from "./AdminNavMenu";
 import { MobileNav } from "./MobileNav";
 import { navItemClass } from "./nav-styles";
 
 export async function Header() {
-  const [canAccessAdmin, canAccessMerch, canAccessProjects] = await Promise.all([
-    isCurrentUserAdmin(),
-    canCurrentUserAccessMerch(),
-    canCurrentUserManageProjects(),
-  ]);
+  const permissions = await getCurrentUserPermissions();
+  const canAccessMerch = permissions.has("merch:sell");
+  const canAccessProjects = permissions.has("projects:use");
+  const adminAccess = {
+    canManageTemplates: permissions.has("prepared_templates:manage"),
+    canManageUsers: permissions.has("users:manage"),
+  };
+  const canAccessAdmin = adminAccess.canManageTemplates || adminAccess.canManageUsers;
 
   return (
     <header className="fixed top-0 left-0 right-0 border-b bg-background/80 backdrop-blur-md z-50">
@@ -31,7 +34,7 @@ export async function Header() {
           {canAccessProjects && (
             <Link href="/projetos" className={navItemClass}>Projetos</Link>
           )}
-          {canAccessAdmin && <AdminNavMenu />}
+          {canAccessAdmin && <AdminNavMenu {...adminAccess} />}
           <div className="ml-4 flex items-center gap-4 border-l pl-4 border-border">
             <ThemeToggle />
             <SignedIn>
@@ -45,7 +48,7 @@ export async function Header() {
           </div>
         </nav>
 
-        <MobileNav canAccessAdmin={canAccessAdmin} canAccessMerch={canAccessMerch} canAccessProjects={canAccessProjects} />
+        <MobileNav canAccessMerch={canAccessMerch} canAccessProjects={canAccessProjects} {...adminAccess} />
       </div>
     </header>
   );

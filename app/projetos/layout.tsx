@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
-import { canCurrentUserManageProjects } from "@/lib/admin";
+import { can } from "@/lib/authz";
 import { ProjectsRouteSkeleton } from "@/components/projects/ProjectSkeletons";
 
 // Decrypted project data is rendered per request: never add "use cache" in this module.
@@ -23,7 +23,7 @@ export default function ProjectsLayout({ children }: { children: React.ReactNode
 async function ProjectsAccessGate({ children }: { children: React.ReactNode }) {
   await connection();
 
-  if (!(await canCurrentUserManageProjects())) {
+  if (!(await can("projects:use"))) {
     notFound();
   }
 

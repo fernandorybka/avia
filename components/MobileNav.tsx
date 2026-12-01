@@ -7,9 +7,9 @@ import { UserButton, SignInButton, SignedIn, SignedOut } from "@clerk/nextjs";
 import { ThemeToggle } from "./ThemeToggle";
 import { Button } from "./ui/button";
 import { cn } from "@/lib/utils";
+import { ADMIN_LINKS, type AdminAccess } from "./AdminNavMenu";
 
-type MobileNavProps = {
-  canAccessAdmin: boolean;
+type MobileNavProps = AdminAccess & {
   canAccessMerch: boolean;
   canAccessProjects: boolean;
 };
@@ -21,15 +21,10 @@ const mainLinks = [
   { href: "/ajuda", label: "Ajuda" },
 ];
 
-const adminLinks = [
-  { href: "/admin", label: "Painel Admin" },
-  { href: "/admin/modelos-prontos", label: "Modelos Prontos (Admin)" },
-  { href: "/admin/modelos-prontos/lote", label: "Publicacao em Lote" },
-  { href: "/admin/modelos-prontos/categorias", label: "Categorias de Modelos" },
-];
-
-export function MobileNav({ canAccessAdmin, canAccessMerch, canAccessProjects }: MobileNavProps) {
+export function MobileNav({ canAccessMerch, canAccessProjects, ...adminAccess }: MobileNavProps) {
   const [isOpen, setIsOpen] = useState(false);
+  const canAccessAdmin = adminAccess.canManageTemplates || adminAccess.canManageUsers;
+  const adminLinks = ADMIN_LINKS.filter((link) => link.show(adminAccess));
 
   useEffect(() => {
     if (!isOpen) return;

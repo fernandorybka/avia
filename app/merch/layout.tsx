@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Shirt } from "lucide-react";
-import { canCurrentUserAccessMerch, isCurrentUserAdmin } from "@/lib/admin";
+import { getCurrentUserPermissions } from "@/lib/authz";
 import { MerchNav } from "@/components/merch/MerchNav";
 import { MerchRouteSkeleton } from "@/components/merch/MerchSkeletons";
 
@@ -29,15 +29,15 @@ export default function MerchLayout({ children }: { children: React.ReactNode })
 
 async function MerchAccessGate({ children }: { children: React.ReactNode }) {
   await connection();
-  const [canAccess, isAdmin] = await Promise.all([canCurrentUserAccessMerch(), isCurrentUserAdmin()]);
+  const permissions = await getCurrentUserPermissions();
 
-  if (!canAccess) {
+  if (!permissions.has("merch:sell")) {
     notFound();
   }
 
   return (
     <>
-      <MerchNav isAdmin={isAdmin} />
+      <MerchNav canManageInventory={permissions.has("merch:manage_inventory")} />
       {children}
     </>
   );

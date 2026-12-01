@@ -79,10 +79,6 @@ Sentry is integrated across the full Next.js runtime:
 - **Server + Edge**: initialized in `instrumentation.ts`, `sentry.server.config.ts`, and `sentry.edge.config.ts`.
 - **Build plugin**: enabled via `withSentryConfig` in `next.config.ts` (source-map upload + tunnel route).
 
-Project includes test endpoints/pages for validation:
-- `app/sentry-example-page/page.tsx`
-- `app/api/sentry-example-api/route.ts`
-
 ---
 
 ## Cloudflare R2 Storage
@@ -101,7 +97,7 @@ Storage lifecycle:
 
 Tracks the financial execution of cultural projects: the budget spreadsheet becomes *rubricas* (planned / paid / balance), each payment has a type whose document checklist is marked as done, and a timeline lists every payment.
 
-- **Access**: only signed-in people whose **verified** e-mail is in `PROJECT_MANAGER_EMAILS` (admins are not included automatically). Each project belongs to the person who created it. Checks run on the server in the layout, in every server action and in the download route (`lib/project-guard.ts`).
+- **Access**: people with the `projects:use` permission (roles `project_manager` or `admin`). Each project belongs to the person who created it, and nobody sees anyone else's, admins included. Checks run on the server in the layout, in every server action and in the download route (`lib/project-guard.ts`).
 - **Encryption**: rubrica names/identifiers/values and payment amount/payee/comment are stored as `enc:v1:` values (`lib/field-encryption.ts`, same key and scheme as Cadastros) and decrypted on the server only for the owner. Amounts are integer cents.
 - **Budget files**: `.xlsx` up to 2 MB, validated before parsing (zip size/entries, no macros, row/column limits; formulas are never evaluated). Stored in R2 under `budgets/<owner>/<project>/<uuid>.enc`, encrypted with a subkey derived (HKDF) from `FIELD_VALUE_ENCRYPTION_KEY`. No presigned URLs: downloads go through an authenticated route.
 - **Remanejamento**: upload a new version of the spreadsheet; the app shows what changes before applying. Rubricas that leave the budget but have payments stay as "fora do orçamento". Every applied version keeps a snapshot (`budget_version_lines`) for future change history.
@@ -162,6 +158,21 @@ Optional Sentry variable (recommended in CI for source maps upload):
 ```bash
 SENTRY_AUTH_TOKEN=your-sentry-auth-token
 ```
+
+### Access control (RBAC)
+
+The code checks **permissions**, never role names. Permissions and the roles that bundle them live in `lib/permissions.ts`; server-side checks (`can`, `requirePermission`) in `lib/authz.ts`.
+
+| Role | Permissions |
+|---|---|
+| `admin` | all |
+| `merch_seller` | `merch:sell` |
+| `merch_manager` | `merch:sell`, `merch:manage_inventory` |
+| `project_manager` | `projects:use` |
+
+Roles are granted per e-mail in `/admin/usuarios` (table `user_roles`); only **verified** Clerk e-mails match.
+
+The e-mail comes from the session token, so checks need no call to the Clerk API. This needs a custom claim in the Clerk dashboard (**Sessions → Customize session token**): `{ "email": "{{user.primary_email_address}}" }`. Only the **primary** e-mail counts then. Without the claim the code falls back to `currentUser()`, which costs about 1 s per check, cached for 60 s. `ADMIN_EMAILS` (env) still grants `admin` as a break-glass list. To add a feature: add a permission, put it in the roles that should have it, and call `can("x:y")` in the page and `requirePermission("x:y")` in its actions.
 
 ### 4) Push database schema
 

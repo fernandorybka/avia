@@ -109,15 +109,27 @@ export const merchSales = pgTable("merch_sales", {
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
 
-// People allowed to use the merch screens without being admins (admins come from ADMIN_EMAILS)
+// LEGACY: replaced by user_roles. Kept only so scripts/migrate-roles.ts can copy it; drop after that ran.
 export const merchMembers = pgTable("merch_members", {
   id: uuid("id").primaryKey().defaultRandom(),
   email: text("email").notNull().unique(), // Stored lowercase
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
 
+// RBAC: which role each person has. Keyed by e-mail (lowercase) so a role can be granted before
+// the person signs up; only verified Clerk e-mails match. Role names/permissions live in lib/permissions.ts.
+export const userRoles = pgTable("user_roles", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  email: text("email").notNull(),
+  role: varchar("role", { length: 32 }).notNull(),
+  grantedBy: text("granted_by"), // e-mail of whoever granted it (null for migrated rows)
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [
+  unique().on(t.email, t.role),
+]);
+
 /* ---------- Monitor de pagamentos de projetos culturais ----------
- * Access: PROJECT_MANAGER_EMAILS (env) + project owner. Columns marked "encrypted"
+ * Access: projects:use permission (lib/permissions.ts) + project owner. Columns marked "encrypted"
  * hold enc:v1: values from lib/field-encryption.ts — amounts are integer cents as text.
  */
 

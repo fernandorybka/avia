@@ -1,17 +1,60 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
-import { Settings2, PackageOpen, FolderTree, Layers, Shirt } from "lucide-react";
-import { isCurrentUserAdmin } from "@/lib/admin";
+import { Settings2, PackageOpen, FolderTree, Layers, Shirt, Users, type LucideIcon } from "lucide-react";
+import { getCurrentUserPermissions } from "@/lib/authz";
+import { ADMIN_AREA_PERMISSIONS, type Permission } from "@/lib/permissions";
 import { Button } from "@/components/ui/button";
+
+type AdminCard = { title: string; description: string; href: string; icon: LucideIcon; permission: Permission };
+
+const cards: AdminCard[] = [
+  {
+    title: "Usuários e acessos",
+    description: "Defina quem pode usar cada área do avia.",
+    href: "/admin/usuarios",
+    icon: Users,
+    permission: "users:manage",
+  },
+  {
+    title: "Lojinha",
+    description: "Registre vendas de camisas e acompanhe o estoque.",
+    href: "/merch",
+    icon: Shirt,
+    permission: "merch:sell",
+  },
+  {
+    title: "Modelos Prontos",
+    description: "Faça upload e gerencie os modelos públicos preparados para download.",
+    href: "/admin/modelos-prontos",
+    icon: PackageOpen,
+    permission: "prepared_templates:manage",
+  },
+  {
+    title: "Categorias dos Modelos Prontos",
+    description: "Reorganize rapidamente as categorias dos modelos já publicados.",
+    href: "/admin/modelos-prontos/categorias",
+    icon: FolderTree,
+    permission: "prepared_templates:manage",
+  },
+  {
+    title: "Publicação em Lote",
+    description: "Analise vários documentos com IA e publique todos de uma vez.",
+    href: "/admin/modelos-prontos/lote",
+    icon: Layers,
+    permission: "prepared_templates:manage",
+  },
+];
 
 export default async function AdminPage() {
   await connection();
-  const canAccess = await isCurrentUserAdmin();
+  const permissions = await getCurrentUserPermissions();
 
-  if (!canAccess) {
+  if (!ADMIN_AREA_PERMISSIONS.some((permission) => permissions.has(permission))) {
     notFound();
   }
+
+  const visibleCards = cards.filter((card) => permissions.has(card.permission));
 
   return (
     <div className="min-h-screen bg-background pb-20 overflow-x-hidden">
@@ -28,57 +71,18 @@ export default async function AdminPage() {
           </div>
 
           <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <div className="rounded-xl border bg-card p-5 shadow-sm space-y-3">
-              <div className="inline-flex w-10 h-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                <Shirt className="w-5 h-5" />
+            {visibleCards.map((card) => (
+              <div key={card.href} className="rounded-xl border bg-card p-5 shadow-sm space-y-3">
+                <div className="inline-flex w-10 h-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                  <card.icon className="w-5 h-5" />
+                </div>
+                <h2 className="text-lg font-semibold text-foreground">{card.title}</h2>
+                <p className="text-sm text-muted-foreground">{card.description}</p>
+                <Button asChild size="sm">
+                  <Link href={card.href}>Abrir módulo</Link>
+                </Button>
               </div>
-              <h2 className="text-lg font-semibold text-foreground">Lojinha</h2>
-              <p className="text-sm text-muted-foreground">
-                Registre vendas de camisas e acompanhe o estoque.
-              </p>
-              <Button asChild size="sm">
-                <Link href="/merch">Abrir módulo</Link>
-              </Button>
-            </div>
-
-            <div className="rounded-xl border bg-card p-5 shadow-sm space-y-3">
-              <div className="inline-flex w-10 h-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                <PackageOpen className="w-5 h-5" />
-              </div>
-              <h2 className="text-lg font-semibold text-foreground">Modelos Prontos</h2>
-              <p className="text-sm text-muted-foreground">
-                Faça upload e gerencie os modelos públicos preparados para download.
-              </p>
-              <Button asChild size="sm">
-                <Link href="/admin/modelos-prontos">Abrir módulo</Link>
-              </Button>
-            </div>
-
-            <div className="rounded-xl border bg-card p-5 shadow-sm space-y-3">
-              <div className="inline-flex w-10 h-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                <FolderTree className="w-5 h-5" />
-              </div>
-              <h2 className="text-lg font-semibold text-foreground">Categorias dos Modelos Prontos</h2>
-              <p className="text-sm text-muted-foreground">
-                Reorganize rapidamente as categorias dos modelos já publicados.
-              </p>
-              <Button asChild size="sm">
-                <Link href="/admin/modelos-prontos/categorias">Abrir módulo</Link>
-              </Button>
-            </div>
-
-            <div className="rounded-xl border bg-card p-5 shadow-sm space-y-3">
-              <div className="inline-flex w-10 h-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                <Layers className="w-5 h-5" />
-              </div>
-              <h2 className="text-lg font-semibold text-foreground">Publicação em Lote</h2>
-              <p className="text-sm text-muted-foreground">
-                Analise vários documentos com IA e publique todos de uma vez.
-              </p>
-              <Button asChild size="sm">
-                <Link href="/admin/modelos-prontos/lote">Abrir módulo</Link>
-              </Button>
-            </div>
+            ))}
           </section>
         </div>
       </main>

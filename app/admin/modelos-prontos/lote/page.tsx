@@ -3,12 +3,12 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Layers } from "lucide-react";
 import { AdminPreparedTemplateBatchForm } from "@/components/AdminPreparedTemplateBatchForm";
-import { isCurrentUserAdmin } from "@/lib/admin";
+import { can } from "@/lib/authz";
 import { getPreparedTemplateCategoryPaths } from "@/services/prepared-template-services";
 
 export default async function AdminPreparedTemplatesBatchPage() {
   await connection();
-  const canAccess = await isCurrentUserAdmin();
+  const canAccess = await can("prepared_templates:manage");
 
   if (!canAccess) {
     notFound();

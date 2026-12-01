@@ -6,15 +6,20 @@ import { and, eq, gt, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db";
 import { merchProducts, merchSales, merchVariants } from "@/db/schema";
-import { canCurrentUserAccessMerch } from "@/lib/admin";
+import { can } from "@/lib/authz";
+import type { Permission } from "@/lib/permissions";
 
 type ActionResult<T = null> = { ok: true; data: T } | { ok: false; error: string };
 
 class MerchError extends Error {}
 
-async function runMerchAction<T>(name: string, action: () => Promise<T>): Promise<ActionResult<T>> {
-  if (!(await canCurrentUserAccessMerch())) {
-    return { ok: false, error: "Acesso restrito à equipe da lojinha." };
+async function runMerchAction<T>(
+  name: string,
+  permission: Permission,
+  action: () => Promise<T>
+): Promise<ActionResult<T>> {
+  if (!(await can(permission))) {
+    return { ok: false, error: "Você não tem acesso a isso." };
   }
 
   try {
@@ -56,7 +61,7 @@ function requireColor(value: string): string {
 /* ---------- Selling ---------- */
 
 export async function sellMerchAction(variantId: string, price: number): Promise<ActionResult<{ saleId: string | null }>> {
-  return runMerchAction("sell", async () => {
+  return runMerchAction("sell", "merch:sell", async () => {
     const salePrice = requirePrice(price);
 
     // Atomic decrement: two sellers can't take the last unit
@@ -97,7 +102,7 @@ export async function sellMerchAction(variantId: string, price: number): Promise
 
 /** Deletes a sale and puts the unit back in stock (if its variant still exists). Also used for "Desfazer". */
 export async function deleteMerchSaleAction(saleId: string): Promise<ActionResult> {
-  return runMerchAction("deleteSale", async () => {
+  return runMerchAction("deleteSale", "merch:sell", async () => {
     const [sale] = await db
       .delete(merchSales)
       .where(eq(merchSales.id, saleId))
@@ -116,7 +121,7 @@ export async function deleteMerchSaleAction(saleId: string): Promise<ActionResul
 }
 
 export async function updateMerchSalePriceAction(saleId: string, price: number): Promise<ActionResult> {
-  return runMerchAction("updateSalePrice", async () => {
+  return runMerchAction("updateSalePrice", "merch:sell", async () => {
     await db.update(merchSales).set({ price: requirePrice(price) }).where(eq(merchSales.id, saleId));
     return null;
   });
@@ -125,7 +130,7 @@ export async function updateMerchSalePriceAction(saleId: string, price: number):
 /* ---------- Products ---------- */
 
 export async function createMerchProductAction(name: string, price: number): Promise<ActionResult> {
-  return runMerchAction("createProduct", async () => {
+  return runMerchAction("createProduct", "merch:manage_inventory", async () => {
     await db.insert(merchProducts).values({ name: requireText(name, "Nome", 80), price: requirePrice(price) });
     return null;
   });
@@ -135,7 +140,7 @@ export async function updateMerchProductAction(
   productId: string,
   changes: { name?: string; color?: string; price?: number }
 ): Promise<ActionResult> {
-  return runMerchAction("updateProduct", async () => {
+  return runMerchAction("updateProduct", "merch:manage_inventory", async () => {
     await db
       .update(merchProducts)
       .set({
@@ -149,7 +154,7 @@ export async function updateMerchProductAction(
 }
 
 export async function deleteMerchProductAction(productId: string): Promise<ActionResult> {
-  return runMerchAction("deleteProduct", async () => {
+  return runMerchAction("deleteProduct", "merch:manage_inventory", async () => {
     await db.delete(merchProducts).where(eq(merchProducts.id, productId));
     return null;
   });
@@ -158,7 +163,7 @@ export async function deleteMerchProductAction(productId: string): Promise<Actio
 /* ---------- Sizes ---------- */
 
 export async function addMerchVariantAction(productId: string, size: string): Promise<ActionResult> {
-  return runMerchAction("addVariant", async () => {
+  return runMerchAction("addVariant", "merch:manage_inventory", async () => {
     await db.insert(merchVariants).values({ productId, size: requireText(size, "Tamanho", 20), quantity: 0 });
     return null;
   });
@@ -168,7 +173,7 @@ export async function updateMerchVariantAction(
   variantId: string,
   changes: { size?: string; quantity?: number }
 ): Promise<ActionResult> {
-  return runMerchAction("updateVariant", async () => {
+  return runMerchAction("updateVariant", "merch:manage_inventory", async () => {
     await db
       .update(merchVariants)
       .set({
@@ -182,7 +187,7 @@ export async function updateMerchVariantAction(
 
 /** Relative change for the +/- buttons, so quick taps never overwrite each other. */
 export async function adjustMerchVariantQuantityAction(variantId: string, delta: number): Promise<ActionResult> {
-  return runMerchAction("adjustVariant", async () => {
+  return runMerchAction("adjustVariant", "merch:manage_inventory", async () => {
     if (!Number.isInteger(delta) || Math.abs(delta) > 1000) throw new MerchError("Quantidade inválida.");
     await db
       .update(merchVariants)
@@ -193,7 +198,7 @@ export async function adjustMerchVariantQuantityAction(variantId: string, delta:
 }
 
 export async function deleteMerchVariantAction(variantId: string): Promise<ActionResult> {
-  return runMerchAction("deleteVariant", async () => {
+  return runMerchAction("deleteVariant", "merch:manage_inventory", async () => {
     await db.delete(merchVariants).where(eq(merchVariants.id, variantId));
     return null;
   });

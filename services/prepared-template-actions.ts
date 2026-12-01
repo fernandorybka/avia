@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath, updateTag } from "next/cache";
 import { db } from "@/db";
 import { preparedTemplateCategories, preparedTemplates } from "@/db/schema";
-import { isCurrentUserAdmin } from "@/lib/admin";
+import { can } from "@/lib/authz";
 import { sanitizeText } from "@/lib/sanitize";
 import { buildCategoryPathKey, normalizeCategoryPath } from "@/lib/prepared-template-categories";
 import {
@@ -171,8 +171,8 @@ export async function suggestPreparedTemplateSlotsAction(formData: FormData): Pr
   suggestedName: string;
   suggestions: SlotSuggestionPreview[];
 }> {
-  const isAdmin = await isCurrentUserAdmin();
-  if (!isAdmin) {
+  const canManage = await can("prepared_templates:manage");
+  if (!canManage) {
     throw new Error("Unauthorized");
   }
 
@@ -204,8 +204,8 @@ export async function suggestPreparedTemplateSlotsAction(formData: FormData): Pr
 }
 
 export async function suggestPreparedTemplateBatchAction(formData: FormData): Promise<{ items: BatchSuggestionItem[] }> {
-  const isAdmin = await isCurrentUserAdmin();
-  if (!isAdmin) {
+  const canManage = await can("prepared_templates:manage");
+  if (!canManage) {
     throw new Error("Unauthorized");
   }
 
@@ -318,8 +318,8 @@ async function resolvePreparedTemplateCategoryId(categoryPath: string, categoryP
 }
 
 export async function createPreparedTemplateAction(formData: FormData) {
-  const isAdmin = await isCurrentUserAdmin();
-  if (!isAdmin) {
+  const canManage = await can("prepared_templates:manage");
+  if (!canManage) {
     throw new Error("Unauthorized");
   }
 
@@ -427,8 +427,8 @@ export async function publishPreparedTemplateBatchAction(formData: FormData): Pr
   createdItems: Array<{ id: string; name: string; file: string; isPublic: boolean }>;
   errors: Array<{ file: string; message: string }>;
 }> {
-  const isAdmin = await isCurrentUserAdmin();
-  if (!isAdmin) {
+  const canManage = await can("prepared_templates:manage");
+  if (!canManage) {
     throw new Error("Unauthorized");
   }
 
@@ -543,8 +543,8 @@ export async function publishPreparedTemplateBatchAction(formData: FormData): Pr
 }
 
 export async function deletePreparedTemplateAction(formData: FormData) {
-  const isAdmin = await isCurrentUserAdmin();
-  if (!isAdmin) {
+  const canManage = await can("prepared_templates:manage");
+  if (!canManage) {
     throw new Error("Unauthorized");
   }
 
@@ -578,8 +578,8 @@ export async function deletePreparedTemplateAction(formData: FormData) {
 }
 
 export async function setPreparedTemplateVisibilityAction(formData: FormData) {
-  const isAdmin = await isCurrentUserAdmin();
-  if (!isAdmin) {
+  const canManage = await can("prepared_templates:manage");
+  if (!canManage) {
     throw new Error("Unauthorized");
   }
 
@@ -607,8 +607,8 @@ export async function setPreparedTemplateVisibilityAction(formData: FormData) {
 }
 
 export async function applyPreparedTemplateBulkAction(formData: FormData) {
-  const isAdmin = await isCurrentUserAdmin();
-  if (!isAdmin) {
+  const canManage = await can("prepared_templates:manage");
+  if (!canManage) {
     throw new Error("Unauthorized");
   }
 
@@ -669,8 +669,8 @@ export async function applyPreparedTemplateBulkAction(formData: FormData) {
 }
 
 export async function setPreparedTemplateVisibilityInlineAction(templateId: string, makePublic: boolean) {
-  const isAdmin = await isCurrentUserAdmin();
-  if (!isAdmin) {
+  const canManage = await can("prepared_templates:manage");
+  if (!canManage) {
     throw new Error("Unauthorized");
   }
 
@@ -698,8 +698,8 @@ export async function setPreparedTemplateVisibilityInlineAction(templateId: stri
 }
 
 export async function deletePreparedTemplateInlineAction(templateId: string) {
-  const isAdmin = await isCurrentUserAdmin();
-  if (!isAdmin) {
+  const canManage = await can("prepared_templates:manage");
+  if (!canManage) {
     throw new Error("Unauthorized");
   }
 
@@ -735,8 +735,8 @@ export async function deletePreparedTemplateInlineAction(templateId: string) {
 }
 
 export async function updatePreparedTemplateCategoryAction(formData: FormData) {
-  const isAdmin = await isCurrentUserAdmin();
-  if (!isAdmin) {
+  const canManage = await can("prepared_templates:manage");
+  if (!canManage) {
     throw new Error("Unauthorized");
   }
 
@@ -773,8 +773,8 @@ export async function updatePreparedTemplateCategoryAction(formData: FormData) {
 }
 
 export async function createPreparedTemplateCategoryAction(formData: FormData) {
-  const isAdmin = await isCurrentUserAdmin();
-  if (!isAdmin) {
+  const canManage = await can("prepared_templates:manage");
+  if (!canManage) {
     throw new Error("Unauthorized");
   }
 
@@ -796,8 +796,8 @@ export async function createPreparedTemplateCategoryAction(formData: FormData) {
 }
 
 export async function renamePreparedTemplateCategoryAction(formData: FormData) {
-  const isAdmin = await isCurrentUserAdmin();
-  if (!isAdmin) {
+  const canManage = await can("prepared_templates:manage");
+  if (!canManage) {
     throw new Error("Unauthorized");
   }
 
@@ -864,8 +864,8 @@ export async function renamePreparedTemplateCategoryAction(formData: FormData) {
 }
 
 export async function deletePreparedTemplateCategoryAction(formData: FormData) {
-  const isAdmin = await isCurrentUserAdmin();
-  if (!isAdmin) {
+  const canManage = await can("prepared_templates:manage");
+  if (!canManage) {
     throw new Error("Unauthorized");
   }
 
@@ -885,8 +885,8 @@ export async function deletePreparedTemplateCategoryAction(formData: FormData) {
 }
 
 export async function renamePreparedTemplateAction(formData: FormData) {
-  const isAdmin = await isCurrentUserAdmin();
-  if (!isAdmin) {
+  const canManage = await can("prepared_templates:manage");
+  if (!canManage) {
     throw new Error("Unauthorized");
   }
 

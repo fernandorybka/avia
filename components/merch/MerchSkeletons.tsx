@@ -26,7 +26,6 @@ function MerchTabBodyFromUrl() {
   const pathname = usePathname();
   if (pathname === "/merch/products") return <MerchProductsSkeletonBody />;
   if (pathname === "/merch/sales") return <MerchSalesSkeletonBody />;
-  if (pathname === "/merch/team") return <MerchTeamSkeletonBody />;
   return <MerchSellSkeletonBody />;
 }
 
@@ -190,41 +189,6 @@ export function MerchSalesSkeleton() {
   return (
     <LoadingRegion>
       <MerchSalesSkeletonBody />
-    </LoadingRegion>
-  );
-}
-
-// ---------- Equipe ----------
-
-function MerchTeamSkeletonBody() {
-  return (
-    <div className="space-y-4">
-      <div className="space-y-1">
-        <SkeletonText size="sm" className="w-full" />
-        <SkeletonText size="sm" className="w-1/2" />
-      </div>
-      <div className="flex gap-2">
-        <Skeleton className="h-10 flex-1 rounded-lg" />
-        <Skeleton className="h-10 w-32 rounded-lg" />
-      </div>
-      <ul className="divide-y overflow-hidden rounded-2xl border bg-card shadow-sm">
-        {["w-56", "w-44", "w-64"].map((width) => (
-          <li key={width} className="flex items-center gap-3 px-4 py-2.5">
-            <div className="min-w-0 flex-1">
-              <SkeletonText className={cn(width, "max-w-full")} />
-            </div>
-            <Skeleton className="size-7 rounded-lg" />
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-export function MerchTeamSkeleton() {
-  return (
-    <LoadingRegion>
-      <MerchTeamSkeletonBody />
     </LoadingRegion>
   );
 }

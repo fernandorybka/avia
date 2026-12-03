@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { connection } from "next/server";
 import { auth } from "@clerk/nextjs/server";
-import { FileText, FolderKanban, LifeBuoy, PackageOpen, Shirt, Users } from "lucide-react";
+import { FileText, FolderKanban, LifeBuoy, PackageOpen, Shirt, Ticket, Users } from "lucide-react";
 import { AreaCard } from "@/components/home/AreaCard";
 import { Greeting } from "@/components/home/Greeting";
 import { LoadingRegion, Skeleton, SkeletonText } from "@/components/ui/skeleton";
@@ -53,14 +53,15 @@ async function HomeAreas() {
   const permissions = await getCurrentUserPermissions();
   const canSell = permissions.has("merch:sell");
   const canUseProjects = permissions.has("projects:use");
+  const canUseBordero = permissions.has("bordero:manage");
   const canManageUsers = permissions.has("users:manage");
   const canManageTemplates = permissions.has("prepared_templates:manage");
 
   const [stats, favorites] = await Promise.all([
-    getHomeStats(userId, { projects: canUseProjects, merch: canSell }),
+    getHomeStats(userId, { projects: canUseProjects, merch: canSell, bordero: canUseBordero }),
     getFavorites(userId),
   ]);
-  const hasRoleAreas = canSell || canUseProjects;
+  const hasRoleAreas = canSell || canUseProjects || canUseBordero;
 
   return (
     <div className="space-y-8">
@@ -99,6 +100,18 @@ async function HomeAreas() {
                 actions={[
                   { href: "/projetos", label: stats.projects > 0 ? "Abrir projetos" : "Criar projeto", primary: true },
                   { href: "/projetos/tipos", label: "Tipos de pagamento" },
+                ]}
+              />
+            )}
+            {stats.bordero !== null && (
+              <AreaCard
+                icon={Ticket}
+                title="Borderô"
+                description="Público e bilheteria de cada apresentação, e o histórico dos espetáculos."
+                stat={{ value: String(stats.bordero), label: plural(stats.bordero, "apresentação registrada", "apresentações registradas") }}
+                actions={[
+                  { href: "/bordero", label: "Abrir borderô", primary: true },
+                  { href: "/bordero/analise", label: "Análise" },
                 ]}
               />
             )}

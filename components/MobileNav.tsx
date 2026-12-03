@@ -12,6 +12,7 @@ import { ADMIN_LINKS, type AdminAccess } from "./AdminNavMenu";
 type MobileNavProps = AdminAccess & {
   canAccessMerch: boolean;
   canAccessProjects: boolean;
+  canAccessBordero: boolean;
 };
 
 const mainLinks = [
@@ -21,7 +22,7 @@ const mainLinks = [
   { href: "/ajuda", label: "Ajuda" },
 ];
 
-export function MobileNav({ canAccessMerch, canAccessProjects, ...adminAccess }: MobileNavProps) {
+export function MobileNav({ canAccessMerch, canAccessProjects, canAccessBordero, ...adminAccess }: MobileNavProps) {
   const [isOpen, setIsOpen] = useState(false);
   const canAccessAdmin = adminAccess.canManageTemplates || adminAccess.canManageUsers;
   const adminLinks = ADMIN_LINKS.filter((link) => link.show(adminAccess));
@@ -98,6 +99,16 @@ export function MobileNav({ canAccessMerch, canAccessProjects, ...adminAccess }:
                 className="rounded-md px-3 py-2 font-medium transition-colors hover:bg-primary/10 hover:text-primary"
               >
                 Projetos
+              </Link>
+            )}
+
+            {canAccessBordero && (
+              <Link
+                href="/bordero"
+                onClick={() => setIsOpen(false)}
+                className="rounded-md px-3 py-2 font-medium transition-colors hover:bg-primary/10 hover:text-primary"
+              >
+                Borderô
               </Link>
             )}
 

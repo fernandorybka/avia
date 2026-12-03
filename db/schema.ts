@@ -1,4 +1,5 @@
-import { pgTable, text, timestamp, uuid, varchar, unique, boolean, integer, numeric, index, date, jsonb, type AnyPgColumn } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import { pgTable, text, timestamp, uuid, varchar, unique, uniqueIndex, boolean, integer, numeric, index, date, jsonb, type AnyPgColumn } from "drizzle-orm/pg-core";
 
 export const templates = pgTable("templates", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -251,4 +252,47 @@ export const favorites = pgTable("favorites", {
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 }, (t) => [
   unique().on(t.userId, t.kind, t.targetId),
+]);
+
+/* ---------- Borderô ----------
+ * Box office history of the company's shows: one row per performance. Company data, not per person
+ * (like the Lojinha). Access: bordero:manage. Totals are never stored, see lib/bordero.ts.
+ */
+export const borderoShows = pgTable("bordero_shows", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [
+  uniqueIndex("bordero_shows_name_lower_idx").on(sql`lower(${t.name})`),
+]);
+
+const money = (name: string) => numeric(name, { precision: 12, scale: 2, mode: "number" }).notNull().default(0);
+const count = (name: string) => integer(name).notNull().default(0);
+
+export const borderoPerformances = pgTable("bordero_performances", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  showId: uuid("show_id").references(() => borderoShows.id, { onDelete: "no action" }).notNull(), // a show with history can't be deleted
+  date: date("date", { mode: "string" }).notNull(),
+  time: text("time").notNull().default(""), // as people write it: "19h", "19:30h"
+  city: text("city").notNull().default(""),
+  venue: text("venue").notNull().default(""),
+  kind: text("kind").notNull().default(""), // Temporada, Festival, Ocupação...
+  event: text("event").notNull().default(""), // season or festival name; groups performances in the analysis
+  conditions: text("conditions").notNull().default(""), // deal with the venue, free text
+  freeCount: count("free_count"), // entrada franca
+  pqpCount: count("pqp_count"), // people who paid "pague quanto puder"
+  pqpAmount: money("pqp_amount"),
+  fullCount: count("full_count"),
+  fullPrice: money("full_price"),
+  halfCount: count("half_count"),
+  halfPrice: money("half_price"),
+  guestCount: count("guest_count"), // convites
+  venueShare: money("venue_share"), // what the venue kept
+  expenses: money("expenses"),
+  fee: money("fee"), // cachê
+  notes: text("notes").notNull().default(""),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [
+  index("bordero_performances_show_date_idx").on(t.showId, t.date),
 ]);

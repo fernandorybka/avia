@@ -37,3 +37,10 @@ test("normalizeEmail lowercases valid addresses and rejects junk", () => {
   assert.equal(normalizeEmail("not-an-email"), null);
   assert.equal(normalizeEmail(undefined), null);
 });
+
+test("bordero is admin-only for now", () => {
+  assert.equal(permissionsForRoles(["admin"]).has("bordero:manage"), true);
+  for (const role of ["merch_seller", "merch_manager", "project_manager"]) {
+    assert.equal(permissionsForRoles([role]).has("bordero:manage"), false);
+  }
+});

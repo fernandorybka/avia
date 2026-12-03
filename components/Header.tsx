@@ -11,6 +11,7 @@ export async function Header() {
   const permissions = await getCurrentUserPermissions();
   const canAccessMerch = permissions.has("merch:sell");
   const canAccessProjects = permissions.has("projects:use");
+  const canAccessBordero = permissions.has("bordero:manage");
   const adminAccess = {
     canManageTemplates: permissions.has("prepared_templates:manage"),
     canManageUsers: permissions.has("users:manage"),
@@ -18,7 +19,7 @@ export async function Header() {
   const canAccessAdmin = adminAccess.canManageTemplates || adminAccess.canManageUsers;
 
   return (
-    <header className="fixed top-0 left-0 right-0 border-b bg-background/80 backdrop-blur-md z-50">
+    <header className="fixed top-0 left-0 right-0 border-b bg-background/80 backdrop-blur-md z-50 print:hidden">
       <div className="container mx-auto px-4 h-16 flex items-center justify-between">
         <Link href="/" className="font-logo font-normal text-[3rem] tracking-tight flex items-baseline gap-1 text-[#ff3939] drop-shadow-sm hover:opacity-90 transition-opacity">
           avia!
@@ -34,6 +35,9 @@ export async function Header() {
           {canAccessProjects && (
             <Link href="/projetos" className={navItemClass}>Projetos</Link>
           )}
+          {canAccessBordero && (
+            <Link href="/bordero" className={navItemClass}>Borderô</Link>
+          )}
           {canAccessAdmin && <AdminNavMenu {...adminAccess} />}
           <div className="ml-4 flex items-center gap-4 border-l pl-4 border-border">
             <ThemeToggle />
@@ -48,7 +52,7 @@ export async function Header() {
           </div>
         </nav>
 
-        <MobileNav canAccessMerch={canAccessMerch} canAccessProjects={canAccessProjects} {...adminAccess} />
+        <MobileNav canAccessMerch={canAccessMerch} canAccessProjects={canAccessProjects} canAccessBordero={canAccessBordero} {...adminAccess} />
       </div>
     </header>
   );

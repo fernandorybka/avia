@@ -2,9 +2,17 @@
 
 import { useState, useMemo } from "react";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
-import { UserCircle2, Key, Calendar, Trash2, ListOrdered } from "lucide-react";
+import { UserCircle2, Key, Calendar, Trash2, ListOrdered, Copy, Plus } from "lucide-react";
 import { Button } from "./ui/button";
-import { deleteGenerationAction, updateGenerationGroupAction, updateGroupOrderAction } from "@/services/document-actions";
+import { Input } from "./ui/input";
+import { ConfirmDeleteButton, EditableCell } from "./shared/editable";
+import {
+  deleteGenerationAction,
+  deleteGenerationValueAction,
+  updateGenerationGroupAction,
+  updateGroupOrderAction,
+  upsertGenerationValueAction,
+} from "@/services/document-actions";
 import { toast } from "sonner";
 import {
   AlertDialog,
@@ -127,6 +135,54 @@ export function CadastrosViewer({
     }
   };
 
+  const [newKey, setNewKey] = useState("");
+  const [newValue, setNewValue] = useState("");
+  const [isAdding, setIsAdding] = useState(false);
+
+  /** Creates or updates a field of the selected cadastro; existing fields are overwritten. */
+  const saveValue = async (fieldKey: string, fieldValue: string): Promise<{ ok: boolean; error?: string }> => {
+    const generationId = selectedId;
+    if (!generationId) return { ok: false, error: "Nenhum registro selecionado." };
+    try {
+      const result = await upsertGenerationValueAction(generationId, fieldKey, fieldValue);
+      if (!result.ok) return result;
+      setGroupedValues(prev => {
+        const current = prev[generationId] || [];
+        const saved = { id: result.id, generationId, fieldKey: result.fieldKey, fieldValue: result.fieldValue };
+        const exists = current.some(v => v.fieldKey === result.fieldKey);
+        return {
+          ...prev,
+          [generationId]: exists
+            ? current.map(v => v.fieldKey === result.fieldKey ? saved : v)
+            : [...current, saved],
+        };
+      });
+      return { ok: true };
+    } catch (error) {
+      console.error(error);
+      return { ok: false, error: "Erro ao salvar o campo." };
+    }
+  };
+
+  const removeValue = async (fieldKey: string) => {
+    const generationId = selectedId;
+    try {
+      const result = await deleteGenerationValueAction(generationId, fieldKey);
+      if (!result.ok) {
+        toast.error(result.error ?? "Erro ao excluir o campo.");
+        return;
+      }
+      setGroupedValues(prev => ({
+        ...prev,
+        [generationId]: (prev[generationId] || []).filter(v => v.fieldKey !== fieldKey),
+      }));
+      toast.success("Campo excluído.");
+    } catch (error) {
+      toast.error("Erro ao excluir o campo.");
+      console.error(error);
+    }
+  };
+
   const selectedGen = generations.find(g => g.id === selectedId);
   
   const genValues = useMemo(() => {
@@ -220,25 +276,71 @@ export function CadastrosViewer({
             {genValues.length === 0 ? (
               <p className="text-sm text-muted-foreground italic text-center py-6">Nenhuma variável vinculada a este registro.</p>
             ) : (
-              <div className="space-y-3">
+              <div className="space-y-2">
                 {genValues.map(v => (
-                  <div key={v.id} className="flex justify-between items-center text-sm border-b border-border/50 pb-2 last:border-0 last:pb-0">
-                    <div className="flex items-center gap-1.5 text-muted-foreground font-medium">
-                      <Key className="w-4 h-4 text-muted-foreground/60" />
+                  <div key={v.id} className="flex items-center gap-2 text-sm border-b border-border/50 pb-2 last:border-0 last:pb-0">
+                    <div className="flex items-center gap-1.5 text-muted-foreground font-medium w-2/5 shrink-0 break-all">
+                      <Key className="w-4 h-4 shrink-0 text-muted-foreground/60" />
                       {v.fieldKey.replace(/_/g, " ")}
                     </div>
-                    <button
-                      type="button"
+                    <EditableCell
+                      value={v.fieldValue}
+                      onSave={(next) => saveValue(v.fieldKey, next)}
+                      aria-label={`Valor de ${v.fieldKey.replace(/_/g, " ")}`}
+                      className="flex-1 font-mono text-sm bg-muted text-right"
+                    />
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
                       onClick={() => copyValue(v.fieldValue)}
-                      title="Clique para copiar"
-                      className="text-foreground max-w-[60%] font-mono text-sm bg-muted px-2 py-1 rounded break-all text-right cursor-pointer transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      aria-label="Copiar valor"
+                      title="Copiar valor"
+                      className="text-muted-foreground"
                     >
-                      {v.fieldValue}
-                    </button>
+                      <Copy />
+                    </Button>
+                    <ConfirmDeleteButton label="Excluir campo" onConfirm={() => removeValue(v.fieldKey)} />
                   </div>
                 ))}
               </div>
             )}
+            <form
+              className="flex flex-col sm:flex-row gap-2 mt-4 pt-4 border-t border-border/50"
+              onSubmit={async (event) => {
+                event.preventDefault();
+                if (!newKey.trim() || !newValue.trim()) return;
+                setIsAdding(true);
+                const result = await saveValue(newKey, newValue);
+                setIsAdding(false);
+                if (result.ok) {
+                  setNewKey("");
+                  setNewValue("");
+                  toast.success("Campo salvo.");
+                } else {
+                  toast.error(result.error);
+                }
+              }}
+            >
+              <Input
+                value={newKey}
+                onChange={(event) => setNewKey(event.target.value)}
+                placeholder="Campo (ex.: CPF)"
+                aria-label="Nome do novo campo"
+                maxLength={255}
+                className="sm:w-2/5"
+              />
+              <Input
+                value={newValue}
+                onChange={(event) => setNewValue(event.target.value)}
+                placeholder="Valor"
+                aria-label="Valor do novo campo"
+                className="flex-1"
+              />
+              <Button type="submit" variant="secondary" disabled={isAdding || !newKey.trim() || !newValue.trim()}>
+                <Plus />
+                Adicionar
+              </Button>
+            </form>
           </CardContent>
         </Card>
       )}

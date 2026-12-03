@@ -17,7 +17,7 @@ import { revalidatePath, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { eq, and, sql } from "drizzle-orm";
 import { auth } from "@clerk/nextjs/server";
-import { sanitizeText, sanitizeRecord, sanitizeTags } from "@/lib/sanitize";
+import { sanitizeText, sanitizeRecord, sanitizeTags, isValidWildcardKey } from "@/lib/sanitize";
 import {
   deleteTemplateFromR2,
   getR2KeyFromPointer,
@@ -345,4 +345,70 @@ export async function deleteTemplateAction(templateId: string) {
   revalidatePath("/modelos");
   revalidatePath("/cadastros");
   return { success: true };
+}
+
+type FieldActionResult = { ok: true; fieldKey: string; fieldValue: string; id: string } | { ok: false; error: string };
+
+async function findOwnedGeneration(generationId: string, userId: string) {
+  const [generation] = await db
+    .select({ id: documentGenerations.id })
+    .from(documentGenerations)
+    .where(and(eq(documentGenerations.id, generationId), eq(documentGenerations.userId, userId)))
+    .limit(1);
+  return generation ?? null;
+}
+
+/** Adds a field to a cadastro, or overwrites its value if the field already exists. */
+export async function upsertGenerationValueAction(
+  generationId: string,
+  rawFieldKey: string,
+  rawFieldValue: string
+): Promise<FieldActionResult> {
+  const { userId } = await auth();
+  if (!userId) return { ok: false, error: "Não autorizado." };
+
+  const cleanKey = sanitizeText(rawFieldKey, 255);
+  if (!cleanKey || !isValidWildcardKey(cleanKey)) {
+    return { ok: false, error: "Nome de campo inválido. Use apenas letras, números, espaços ou _." };
+  }
+  const [[fieldKey, fieldValue]] = Object.entries(sanitizeRecord({ [cleanKey]: rawFieldValue }));
+  if (!fieldValue) return { ok: false, error: "O valor não pode ficar vazio." };
+
+  if (!(await findOwnedGeneration(generationId, userId))) {
+    return { ok: false, error: "Cadastro não encontrado." };
+  }
+
+  const encryptedFieldValue = encryptFieldValue(fieldValue);
+  const [saved] = await db.insert(documentGenerationValues)
+    .values({ generationId, fieldKey, fieldValue: encryptedFieldValue })
+    .onConflictDoUpdate({
+      target: [documentGenerationValues.generationId, documentGenerationValues.fieldKey],
+      set: { fieldValue: encryptedFieldValue }
+    })
+    .returning({ id: documentGenerationValues.id });
+
+  updateTag(`cadastros-${userId}`);
+  revalidatePath("/cadastros");
+  return { ok: true, id: saved.id, fieldKey, fieldValue };
+}
+
+export async function deleteGenerationValueAction(
+  generationId: string,
+  fieldKey: string
+): Promise<{ ok: boolean; error?: string }> {
+  const { userId } = await auth();
+  if (!userId) return { ok: false, error: "Não autorizado." };
+
+  if (!(await findOwnedGeneration(generationId, userId))) {
+    return { ok: false, error: "Cadastro não encontrado." };
+  }
+
+  await db.delete(documentGenerationValues).where(and(
+    eq(documentGenerationValues.generationId, generationId),
+    eq(documentGenerationValues.fieldKey, fieldKey)
+  ));
+
+  updateTag(`cadastros-${userId}`);
+  revalidatePath("/cadastros");
+  return { ok: true };
 }

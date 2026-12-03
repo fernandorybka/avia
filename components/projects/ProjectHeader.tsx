@@ -63,7 +63,16 @@ export function ProjectIcon() {
   );
 }
 
-export function ProjectHeader({ projectId, name }: { projectId: string; name: string }) {
+export function ProjectHeader({
+  projectId,
+  name,
+  actions,
+}: {
+  projectId: string;
+  name: string;
+  /** Extra buttons before delete, e.g. the favorite star. */
+  actions?: React.ReactNode;
+}) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
 
@@ -79,6 +88,7 @@ export function ProjectHeader({ projectId, name }: { projectId: string; name: st
           className="flex-1 text-2xl font-bold tracking-tight text-foreground"
           onSave={(next) => renameProjectAction(projectId, next)}
         />
+        {actions}
         <ConfirmDeleteButton
           label="Excluir projeto"
           onConfirm={() =>

@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { TemplateForm } from "@/components/TemplateForm";
+import { FavoriteButton } from "@/components/favorites/FavoriteButton";
 import { connection } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import { getTemplateWithDetails } from "@/services/template-services";
@@ -31,6 +32,7 @@ export default async function ModeloPage({ params }: { params: Promise<{ slug: s
           placeholders={placeholders} 
           pastGenerations={pastGenerations}
           groupOrder={groupOrder}
+          titleAction={<FavoriteButton kind="template" targetId={template.id} />}
         />
       </main>
     </div>

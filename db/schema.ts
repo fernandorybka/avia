@@ -237,3 +237,18 @@ export const paymentChecklistStates = pgTable("payment_checklist_states", {
 }, (t) => [
   unique().on(t.paymentId, t.checklistItemId),
 ]);
+
+/* ---------- Favoritos ----------
+ * Generic shortcut to anything in the app: (kind, target_id) points at a row of another table.
+ * Kinds and how each one is resolved (title, link, access) live in services/favorite-services.ts.
+ * No foreign key on purpose: a deleted target simply stops resolving and is hidden.
+ */
+export const favorites = pgTable("favorites", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: varchar("user_id", { length: 255 }).notNull(),
+  kind: varchar("kind", { length: 32 }).notNull(), // see FAVORITE_KINDS in lib/favorites.ts
+  targetId: text("target_id").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [
+  unique().on(t.userId, t.kind, t.targetId),
+]);

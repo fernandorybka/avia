@@ -9,6 +9,8 @@ import { LoadingRegion, Skeleton, SkeletonText } from "@/components/ui/skeleton"
 import { getCurrentUserPermissions } from "@/lib/authz";
 import { formatPrice } from "@/lib/money";
 import { getHomeStats } from "@/services/home-services";
+import { getFavorites } from "@/services/favorite-services";
+import { FavoritesSection } from "@/components/favorites/FavoritesSection";
 
 function plural(count: number, one: string, many: string): string {
   return count === 1 ? one : many;
@@ -54,11 +56,16 @@ async function HomeAreas() {
   const canManageUsers = permissions.has("users:manage");
   const canManageTemplates = permissions.has("prepared_templates:manage");
 
-  const stats = await getHomeStats(userId, { projects: canUseProjects, merch: canSell });
+  const [stats, favorites] = await Promise.all([
+    getHomeStats(userId, { projects: canUseProjects, merch: canSell }),
+    getFavorites(userId),
+  ]);
   const hasRoleAreas = canSell || canUseProjects;
 
   return (
     <div className="space-y-8">
+      <FavoritesSection favorites={favorites} />
+
       {hasRoleAreas && (
         <section aria-labelledby="home-role-areas" className="space-y-3">
           <h2 id="home-role-areas" className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">

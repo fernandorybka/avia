@@ -34,9 +34,11 @@ interface TemplateFormProps {
   placeholders: Placeholder[];
   pastGenerations?: { id: string; name: string; groupName: string | null }[];
   groupOrder?: string[];
+  /** Rendered next to the title, e.g. the favorite star. */
+  titleAction?: React.ReactNode;
 }
 
-export function TemplateForm({ templateId, templateName, placeholders: initialPlaceholders, pastGenerations = [], groupOrder = [] }: TemplateFormProps) {
+export function TemplateForm({ templateId, templateName, placeholders: initialPlaceholders, pastGenerations = [], groupOrder = [], titleAction }: TemplateFormProps) {
   const router = useRouter();
   const placeholders = useMemo(() => {
     return [...initialPlaceholders].sort((a, b) => {
@@ -212,7 +214,10 @@ export function TemplateForm({ templateId, templateName, placeholders: initialPl
 
       <Card className="w-full max-w-2xl mx-auto shadow-lg border-border">
         <CardHeader className="border-b bg-muted/50 rounded-t-xl">
-          <CardTitle className="text-2xl font-bold text-foreground">{templateName}</CardTitle>
+          <div className="flex items-start justify-between gap-3">
+            <CardTitle className="text-2xl font-bold text-foreground">{templateName}</CardTitle>
+            {titleAction}
+          </div>
           <CardDescription>
             Preencha os campos abaixo para gerar um novo documento.
           </CardDescription>

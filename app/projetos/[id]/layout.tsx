@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { ProjectHeader } from "@/components/projects/ProjectHeader";
+import { FavoriteButton } from "@/components/favorites/FavoriteButton";
 import { ProjectShellSkeleton } from "@/components/projects/ProjectSkeletons";
 import { requireOwnedProjectForRender } from "@/lib/project-guard";
 
@@ -27,7 +28,11 @@ async function OwnedProjectShell({ children, params }: { children: React.ReactNo
 
   return (
     <>
-      <ProjectHeader projectId={access.project.id} name={access.project.name} />
+      <ProjectHeader
+        projectId={access.project.id}
+        name={access.project.name}
+        actions={<FavoriteButton kind="project" targetId={access.project.id} />}
+      />
       {children}
     </>
   );

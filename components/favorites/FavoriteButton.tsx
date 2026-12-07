@@ -19,6 +19,14 @@ export function FavoriteButton(props: { kind: FavoriteKind; targetId: string; cl
 async function FavoriteButtonLoader({ kind, targetId, className }: { kind: FavoriteKind; targetId: string; className?: string }) {
   const { userId } = await auth();
   if (!userId) return null;
-  const favorited = await isFavorite(userId, kind, targetId);
+  let favorited: boolean;
+  try {
+    favorited = await isFavorite(userId, kind, targetId);
+  } catch (error) {
+    // A star that fails to load must not break the page: log the real cause (Drizzle hides it
+    // behind "Failed query") and render the toggle as not favorited.
+    console.warn("[favorites] isFavorite failed:", (error as { cause?: unknown })?.cause ?? error);
+    favorited = false;
+  }
   return <FavoriteToggle kind={kind} targetId={targetId} initialFavorited={favorited} className={className} />;
 }

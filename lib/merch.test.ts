@@ -1,7 +1,17 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { dayKey, groupSalesByDay, parsePrice, salesToCsv, sortVariants, type MerchSale } from "./merch";
+import {
+  dayKey,
+  filterBySize,
+  groupSalesByDay,
+  listSizes,
+  parsePrice,
+  salesToCsv,
+  sortVariants,
+  type MerchProduct,
+  type MerchSale,
+} from "./merch";
 
 const sale = (overrides: Partial<MerchSale>): MerchSale => ({
   id: "1",
@@ -58,4 +68,25 @@ test("salesToCsv escapes cells and uses comma decimals", () => {
     csv,
     'Data;Hora;Produto;Tamanho;Valor;Vendido por\n2026-10-21;19:00;"Camisa ""Roxo""";G;45,50;Ana'
   );
+});
+
+const product = (id: string, sizes: string[]): MerchProduct => ({
+  id,
+  name: id,
+  color: "#000000",
+  price: 60,
+  variants: sizes.map((size, index) => ({ id: `${id}-${index}`, size, quantity: 1 })),
+});
+
+test("listSizes merges sizes across products, ignoring case and spaces, in size order", () => {
+  const products = [product("a", ["G", "P"]), product("b", [" g ", "M", "Único"])];
+  assert.deepEqual(listSizes(products), ["P", "M", "G", "Único"]);
+});
+
+test("filterBySize keeps only products with that size, showing just that variant", () => {
+  const products = [product("a", ["P", "G"]), product("b", ["M"]), product("c", [" g"])];
+  const filtered = filterBySize(products, "G");
+  assert.deepEqual(filtered.map((p) => p.id), ["a", "c"]);
+  assert.deepEqual(filtered.map((p) => p.variants.map((v) => v.id)), [["a-1"], ["c-0"]]);
+  assert.equal(filterBySize(products, null), products);
 });

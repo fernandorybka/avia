@@ -8,7 +8,16 @@ import { Loader2, MoreHorizontal, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { formatPrice, parsePrice, totalAvailable, type MerchProduct, type MerchToday } from "@/lib/merch";
+import {
+  filterBySize,
+  formatPrice,
+  listSizes,
+  parsePrice,
+  sizeKey,
+  totalAvailable,
+  type MerchProduct,
+  type MerchToday,
+} from "@/lib/merch";
 import { deleteMerchSaleAction, sellMerchAction } from "@/services/merch-actions";
 import { Swatch } from "./shared";
 
@@ -31,8 +40,13 @@ export function MerchSell({ products, today }: { products: MerchProduct[]; today
   const [showPriceEditor, setShowPriceEditor] = useState(false);
   const [priceInput, setPriceInput] = useState("");
   const [isSelling, startSelling] = useTransition();
+  const [sizeFilter, setSizeFilter] = useState<string | null>(null);
 
-  const listed = products.filter((product) => product.variants.length > 0);
+  const withVariants = products.filter((product) => product.variants.length > 0);
+  const sizes = listSizes(withVariants);
+  // A refresh can remove the chosen size: fall back to showing everything
+  const activeSize = sizes.find((size) => sizeFilter !== null && sizeKey(size) === sizeKey(sizeFilter)) ?? null;
+  const listed = filterBySize(withVariants, activeSize);
   const price = selection ? (showPriceEditor ? parsePrice(priceInput) : selection.product.price) : null;
 
   // Keep stock fresh when several people are selling at once
@@ -97,6 +111,30 @@ export function MerchSell({ products, today }: { products: MerchProduct[]; today
         <StatTile label="Vendas hoje" value={String(today.count)} />
         <StatTile label="Hoje" value={formatPrice(today.revenue).replace(",00", "")} />
       </section>
+
+      {sizes.length > 1 && (
+        <div role="group" aria-label="Filtrar por tamanho" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
+          {[null, ...sizes].map((size) => {
+            const active = size === activeSize;
+            return (
+              <button
+                key={size ?? "all"}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setSizeFilter(active ? null : size)}
+                className={cn(
+                  "h-9 shrink-0 rounded-full border px-4 text-sm font-semibold transition-colors cursor-pointer",
+                  active
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "bg-card text-foreground hover:border-primary/50 hover:bg-primary/5"
+                )}
+              >
+                {size ?? "Todos"}
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       <section className="grid gap-3 md:grid-cols-2">
         {listed.map((product) => {

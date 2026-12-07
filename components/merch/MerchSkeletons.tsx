@@ -14,7 +14,7 @@ const SIZE_COUNTS = [5, 4, 5, 3];
 export function MerchRouteSkeleton() {
   return (
     <LoadingRegion className="space-y-5">
-      <Skeleton className="h-11 rounded-xl" />
+      <div className="h-11 border-b" />
       <Suspense fallback={<MerchSellSkeletonBody />}>
         <MerchTabBodyFromUrl />
       </Suspense>

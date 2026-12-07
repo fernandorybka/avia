@@ -47,6 +47,32 @@ export function sortVariants<T extends { size: string }>(variants: T[]): T[] {
     .map(({ variant }) => variant);
 }
 
+/** Key used to match sizes across products: "g", " G " and "G" are the same size. */
+export function sizeKey(size: string): string {
+  return size.trim().toUpperCase();
+}
+
+/** Every size on sale, once each (first spelling wins), in clothing order. */
+export function listSizes(products: MerchProduct[]): string[] {
+  const sizes = new Map<string, string>();
+  for (const product of products) {
+    for (const variant of product.variants) {
+      const key = sizeKey(variant.size);
+      if (!sizes.has(key)) sizes.set(key, variant.size.trim());
+    }
+  }
+  return sortVariants([...sizes.values()].map((size) => ({ size }))).map(({ size }) => size);
+}
+
+/** Products that come in `size`, each showing only that size. `null` means no filter. */
+export function filterBySize(products: MerchProduct[], size: string | null): MerchProduct[] {
+  if (size === null) return products;
+  const key = sizeKey(size);
+  return products
+    .map((product) => ({ ...product, variants: product.variants.filter((variant) => sizeKey(variant.size) === key) }))
+    .filter((product) => product.variants.length > 0);
+}
+
 export function totalAvailable(products: MerchProduct[]): number {
   return products.reduce(
     (sum, product) => sum + product.variants.reduce((acc, variant) => acc + variant.quantity, 0),

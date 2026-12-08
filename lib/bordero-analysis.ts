@@ -161,3 +161,83 @@ export function analysisStateToQuery(state: AnalysisState): string {
   }
   return params.toString();
 }
+
+/* ---------- "Detalhar por" table ---------- */
+
+/** Fewer performances than this and the average says little: grey row, never the record. */
+export const MIN_RELIABLE_COUNT = 3;
+export const TABLE_PREVIEW_ROWS = 8;
+
+const collator = new Intl.Collator("pt-BR", { sensitivity: "base", numeric: true });
+
+const SORT_VALUES: Record<Exclude<SortColumn, "label" | "start">, (group: Group) => number> = {
+  count: (group) => group.count,
+  audience: (group) => group.audience,
+  avgAudience: (group) => group.avgAudience,
+  boxOffice: (group) => group.boxOffice,
+  fees: (group) => group.fees,
+  result: (group) => group.result,
+  avgResult: (group) => group.avgResult,
+  perSpectator: (group) => group.perSpectator,
+};
+
+/** New array; ties by label. */
+export function sortGroups(groups: Group[], sort: SortState): Group[] {
+  const sign = sort.dir === "asc" ? 1 : -1;
+  const compare = (a: Group, b: Group): number => {
+    if (sort.column === "label") return 0;
+    if (sort.column === "start") return (a.firstDate ?? "").localeCompare(b.firstDate ?? "");
+    return SORT_VALUES[sort.column](a) - SORT_VALUES[sort.column](b);
+  };
+  return [...groups].sort((a, b) => sign * compare(a, b) || (sort.column === "label" ? sign : 1) * collator.compare(a.label, b.label));
+}
+
+/** Same column flips; a new column starts descending (names start A→Z). */
+export function nextSort(current: SortState, column: SortColumn): SortState {
+  if (current.column === column) return { column, dir: current.dir === "asc" ? "desc" : "asc" };
+  return { column, dir: column === "label" ? "asc" : "desc" };
+}
+
+export function isSmallSample(group: Group): boolean {
+  return group.count < MIN_RELIABLE_COUNT;
+}
+
+/** Highest average audience among groups with enough performances; first wins a tie. */
+export function recordGroupKey(groups: Group[]): string | null {
+  let record: Group | null = null;
+  for (const group of groups) {
+    if (isSmallSample(group) || group.avgAudience <= 0) continue;
+    if (!record || group.avgAudience > record.avgAudience) record = group;
+  }
+  return record?.key ?? null;
+}
+
+/* ---------- chart ---------- */
+
+/** Index of the largest value (first wins a tie); -1 when nothing is above zero. */
+export function recordIndex(values: number[]): number {
+  let best = -1;
+  values.forEach((value, index) => {
+    if (value > 0 && (best === -1 || value > values[best])) best = index;
+  });
+  return best;
+}
+
+/** Mean over the periods that had performances; null when none did. */
+export function periodAverage(values: number[], counts: number[]): number | null {
+  const used = values.filter((_, index) => counts[index] > 0);
+  return used.length ? used.reduce((sum, value) => sum + value, 0) / used.length : null;
+}
+
+const compact = new Intl.NumberFormat("pt-BR", { notation: "compact", maximumFractionDigits: 1 });
+
+/** "3,4 mil", "87" (non-breaking spaces, as Intl gives them). */
+export function formatCompactNumber(value: number): string {
+  return compact.format(Math.round(value));
+}
+
+/** "R$ 12 mil", "−R$ 1,2 mil". */
+export function formatCompactPrice(value: number): string {
+  const text = `R$ ${formatCompactNumber(Math.abs(value))}`;
+  return value < 0 ? `−${text}` : text;
+}

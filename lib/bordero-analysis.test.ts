@@ -1,9 +1,16 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { emptyPerformance, type BorderoPerformance } from "./bordero";
+import { emptyPerformance, totalsOf, type BorderoPerformance, type Group } from "./bordero";
 import {
   DIMENSIONS,
+  formatCompactNumber,
+  formatCompactPrice,
+  nextSort,
+  periodAverage,
+  recordGroupKey,
+  recordIndex,
+  sortGroups,
   analysisStateToQuery,
   applyCuts,
   defaultSort,
@@ -88,4 +95,55 @@ test("a show in the URL moves the Espetáculo tab to Evento", () => {
 test("default sort: Evento by start, others by audience", () => {
   assert.deepEqual(defaultSort("event"), { column: "start", dir: "desc" });
   assert.deepEqual(defaultSort("city"), { column: "audience", dir: "desc" });
+});
+
+/* ---------- sorting, record, chart helpers ---------- */
+
+function g(label: string, overrides: Partial<Group> = {}): Group {
+  return { ...totalsOf([]), key: label, label, performances: [], ...overrides };
+}
+
+test("sortGroups by average, then flips", () => {
+  const groups = [g("A", { avgAudience: 10 }), g("B", { avgAudience: 30 }), g("C", { avgAudience: 20 })];
+  assert.deepEqual(sortGroups(groups, { column: "avgAudience", dir: "desc" }).map((x) => x.label), ["B", "C", "A"]);
+  assert.deepEqual(sortGroups(groups, { column: "avgAudience", dir: "asc" }).map((x) => x.label), ["A", "C", "B"]);
+  assert.deepEqual(groups.map((x) => x.label), ["A", "B", "C"], "does not mutate");
+});
+
+test("sortGroups by start uses the first date, ties by label", () => {
+  const groups = [g("B", { firstDate: "2019-01-01" }), g("A", { firstDate: "2019-01-01" }), g("C", { firstDate: "2021-05-01" })];
+  assert.deepEqual(sortGroups(groups, { column: "start", dir: "desc" }).map((x) => x.label), ["C", "A", "B"]);
+  assert.deepEqual(sortGroups(groups, { column: "label", dir: "asc" }).map((x) => x.label), ["A", "B", "C"]);
+});
+
+test("nextSort flips the same column and starts a new one descending", () => {
+  assert.deepEqual(nextSort({ column: "audience", dir: "desc" }, "audience"), { column: "audience", dir: "asc" });
+  assert.deepEqual(nextSort({ column: "audience", dir: "asc" }, "count"), { column: "count", dir: "desc" });
+  assert.deepEqual(nextSort({ column: "audience", dir: "desc" }, "label"), { column: "label", dir: "asc" });
+});
+
+test("record ignores small samples", () => {
+  const groups = [g("Lotado", { count: 1, avgAudience: 500 }), g("Festival", { count: 5, avgAudience: 200 }), g("Sesc", { count: 4, avgAudience: 150 })];
+  assert.equal(recordGroupKey(groups), "Festival");
+  assert.equal(recordGroupKey([g("X", { count: 2, avgAudience: 90 })]), null);
+  assert.equal(recordGroupKey([g("Y", { count: 3, avgAudience: 0 })]), null);
+});
+
+test("recordIndex: first max, none when everything is zero or negative", () => {
+  assert.equal(recordIndex([3, 9, 9, 1]), 1);
+  assert.equal(recordIndex([0, 0]), -1);
+  assert.equal(recordIndex([-5, -1]), -1);
+  assert.equal(recordIndex([]), -1);
+});
+
+test("periodAverage skips empty periods and is null without data", () => {
+  assert.equal(periodAverage([100, 0, 300], [2, 0, 4]), 200);
+  assert.equal(periodAverage([0, 0], [0, 0]), null);
+});
+
+test("compact formats", () => {
+  assert.equal(formatCompactNumber(3412), "3,4\u00a0mil");
+  assert.equal(formatCompactNumber(87.4), "87");
+  assert.equal(formatCompactPrice(12000), "R$\u00a012\u00a0mil");
+  assert.equal(formatCompactPrice(-1200), "\u2212R$\u00a01,2\u00a0mil");
 });

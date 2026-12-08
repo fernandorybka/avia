@@ -13,7 +13,7 @@ Sentry.init({
   integrations: [Sentry.replayIntegration({ maskAllText: true, maskAllInputs: true, blockAllMedia: true })],
 
   // Define how likely traces are sampled. Adjust this value in production, or use tracesSampler for greater control.
-  tracesSampleRate: 1,
+  tracesSampleRate: process.env.NODE_ENV === "production" ? 0.1 : 1,
   // Enable logs to be sent to Sentry
   enableLogs: true,
 
@@ -25,9 +25,9 @@ Sentry.init({
   // Define how likely Replay events are sampled when an error occurs.
   replaysOnErrorSampleRate: 1.0,
 
-  // Enable sending user PII (Personally Identifiable Information)
-  // https://docs.sentry.io/platforms/javascript/guides/nextjs/configuration/options/#sendDefaultPii
-  sendDefaultPii: true,
+  // Off: IPs, cookies (Clerk session token) and request bodies must not reach Sentry.
+  // lib/sentry-scrub.ts also strips them from every event, as a second line of defense.
+  sendDefaultPii: false,
 
   beforeSend: scrubSensitiveEvent,
   beforeSendTransaction: scrubSensitiveEvent,

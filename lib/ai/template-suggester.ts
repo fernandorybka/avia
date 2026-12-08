@@ -46,7 +46,8 @@ class GeminiSuggestionProvider implements TemplateSuggestionProvider {
   }
 
   async suggestSlotKeys(input: { textWithSlots: string; slotCount: number }): Promise<SlotSuggestionResult> {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${this.model}:generateContent?key=${this.apiKey}`;
+    // Key in a header, not the query string: URLs end up in logs and error reports
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(this.model)}:generateContent`;
     const canonicalKeys = getCanonicalWildcardKeys();
     const allowedKeysHint = canonicalKeys.join(", ");
 
@@ -70,7 +71,7 @@ class GeminiSuggestionProvider implements TemplateSuggestionProvider {
 
     const response = await fetch(url, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", "x-goog-api-key": this.apiKey },
       body: JSON.stringify({
         contents: [{ parts: [{ text: prompt }] }],
         generationConfig: {

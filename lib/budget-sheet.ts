@@ -1,9 +1,10 @@
 import readXlsxFile from "read-excel-file/node";
 import { columnLetter, type SheetCell, type SheetData } from "./budget-mapping";
+import { inspectZipContainer, ZipLimitError, type ZipLimitReason } from "./zip-limits";
 
 /**
  * Server-side reading of budget spreadsheets. Everything here runs before any value
- * is trusted: container checks first (size, zip bomb, macros), then cell limits.
+ * is trusted: container checks first (size, zip bomb, macros; see zip-limits.ts), then cell limits.
  * Formulas are never evaluated — read-excel-file returns the value Excel cached.
  */
 
@@ -17,62 +18,37 @@ export const MAX_CELL_LENGTH = 500;
 /** Message is safe to show to the person (never contains cell values). */
 export class BudgetSheetError extends Error {}
 
-const EOCD_SIGNATURE = 0x06054b50;
-const CENTRAL_ENTRY_SIGNATURE = 0x02014b50;
+const NOT_XLSX = "O arquivo não é uma planilha .xlsx válida. Se for .xls ou .ods, salve como .xlsx.";
 
-/** Reads the zip central directory without inflating anything. */
+const ZIP_MESSAGES: Record<ZipLimitReason, string> = {
+  empty: "O arquivo está vazio.",
+  too_big: "A planilha pode ter no máximo 2 MB.",
+  not_zip: NOT_XLSX,
+  corrupt: "O arquivo .xlsx está corrompido.",
+  too_many_entries: "A planilha tem partes internas demais.",
+  too_large_uncompressed: "Planilha grande demais.",
+  unsupported: "O arquivo .xlsx está protegido ou usa um formato não suportado.",
+};
+
+/** Zip checks (real decompressed size, entry count) plus what makes it a macro-free workbook. */
 export function validateXlsxContainer(buffer: Buffer): void {
-  if (buffer.length === 0) throw new BudgetSheetError("O arquivo está vazio.");
-  if (buffer.length > MAX_BUDGET_FILE_BYTES) throw new BudgetSheetError("A planilha pode ter no máximo 2 MB.");
-  if (buffer.readUInt32LE(0) !== 0x04034b50) {
-    throw new BudgetSheetError("O arquivo não é uma planilha .xlsx válida. Se for .xls ou .ods, salve como .xlsx.");
+  let entries;
+  try {
+    entries = inspectZipContainer(buffer, {
+      maxBytes: MAX_BUDGET_FILE_BYTES,
+      maxUncompressedBytes: MAX_UNCOMPRESSED_BYTES,
+      maxEntries: MAX_ZIP_ENTRIES,
+    });
+  } catch (error) {
+    if (error instanceof ZipLimitError) throw new BudgetSheetError(ZIP_MESSAGES[error.reason]);
+    throw error;
   }
 
-  // End of central directory: last 22 bytes + up to 64 KB of comment
-  let eocd = -1;
-  for (let offset = buffer.length - 22; offset >= Math.max(0, buffer.length - 22 - 0xffff); offset--) {
-    if (buffer.readUInt32LE(offset) === EOCD_SIGNATURE) {
-      eocd = offset;
-      break;
-    }
+  const names = entries.map((entry) => entry.name.toLowerCase());
+  if (names.some((name) => name.endsWith("vbaproject.bin"))) {
+    throw new BudgetSheetError("Planilhas com macros não são aceitas. Salve como .xlsx comum.");
   }
-  if (eocd === -1) throw new BudgetSheetError("O arquivo .xlsx está corrompido.");
-
-  const entryCount = buffer.readUInt16LE(eocd + 10);
-  const directoryOffset = buffer.readUInt32LE(eocd + 16);
-  if (entryCount === 0xffff || directoryOffset === 0xffffffff) {
-    throw new BudgetSheetError("Planilha grande demais.");
-  }
-  if (entryCount > MAX_ZIP_ENTRIES) throw new BudgetSheetError("A planilha tem partes internas demais.");
-
-  let offset = directoryOffset;
-  let totalUncompressed = 0;
-  let hasWorkbook = false;
-
-  for (let i = 0; i < entryCount; i++) {
-    if (offset + 46 > buffer.length || buffer.readUInt32LE(offset) !== CENTRAL_ENTRY_SIGNATURE) {
-      throw new BudgetSheetError("O arquivo .xlsx está corrompido.");
-    }
-    const uncompressed = buffer.readUInt32LE(offset + 24);
-    const nameLength = buffer.readUInt16LE(offset + 28);
-    const extraLength = buffer.readUInt16LE(offset + 30);
-    const commentLength = buffer.readUInt16LE(offset + 32);
-    const name = buffer.subarray(offset + 46, offset + 46 + nameLength).toString("utf8").toLowerCase();
-
-    if (uncompressed === 0xffffffff) throw new BudgetSheetError("Planilha grande demais.");
-    totalUncompressed += uncompressed;
-    if (totalUncompressed > MAX_UNCOMPRESSED_BYTES) throw new BudgetSheetError("Planilha grande demais.");
-    if (name.endsWith("vbaproject.bin")) {
-      throw new BudgetSheetError("Planilhas com macros não são aceitas. Salve como .xlsx comum.");
-    }
-    if (name === "xl/workbook.xml") hasWorkbook = true;
-
-    offset += 46 + nameLength + extraLength + commentLength;
-  }
-
-  if (!hasWorkbook) {
-    throw new BudgetSheetError("O arquivo não é uma planilha .xlsx válida. Se for .xls ou .ods, salve como .xlsx.");
-  }
+  if (!names.includes("xl/workbook.xml")) throw new BudgetSheetError(NOT_XLSX);
 }
 
 function toSheetCell(value: unknown): SheetCell {

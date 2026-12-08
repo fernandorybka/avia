@@ -2,10 +2,14 @@ import "server-only";
 
 import { asc, count, eq } from "drizzle-orm";
 import { db } from "@/db";
+import { requirePermission } from "@/lib/authz";
 import { borderoPerformances, borderoShows } from "@/db/schema";
 import type { BorderoPerformance, BorderoShow } from "@/lib/bordero";
 
-/* Callers must check bordero:manage first (the /bordero layout and every action do). */
+/*
+ * Every read checks bordero:manage itself: the /bordero layout is not a security boundary
+ * (a page segment can be rendered without its layout), so the check lives next to the data.
+ */
 
 type PerformanceRow = typeof borderoPerformances.$inferSelect;
 
@@ -39,6 +43,7 @@ function toPerformance(row: PerformanceRow, showName: string): BorderoPerformanc
 
 /** The whole history (a few hundred rows): every screen filters and totals it in memory. */
 export async function getBorderoData(): Promise<{ shows: BorderoShow[]; performances: BorderoPerformance[] }> {
+  await requirePermission("bordero:manage");
   const [shows, rows] = await Promise.all([
     db
       .select({ id: borderoShows.id, name: borderoShows.name, performances: count(borderoPerformances.id) })
@@ -60,6 +65,7 @@ export async function getBorderoData(): Promise<{ shows: BorderoShow[]; performa
 }
 
 export async function getBorderoPerformance(id: string): Promise<BorderoPerformance | null> {
+  await requirePermission("bordero:manage");
   if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
   const [row] = await db
     .select({ performance: borderoPerformances, showName: borderoShows.name })

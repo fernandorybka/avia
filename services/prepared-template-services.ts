@@ -33,7 +33,7 @@ export async function getPublicPreparedTemplates() {
 
 export async function getPreparedTemplateForCurrentUser(templateId: string) {
   const { userId } = await auth();
-  if (!userId) {
+  if (!userId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(templateId)) {
     return null;
   }
 

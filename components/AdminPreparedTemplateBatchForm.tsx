@@ -73,8 +73,12 @@ export function AdminPreparedTemplateBatchForm({ categoryPaths }: Props) {
       const formData = new FormData();
       files.forEach((file) => formData.append("files", file));
       const result = await suggestPreparedTemplateBatchAction(formData);
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
 
-      const nextItems = result.items
+      const nextItems = result.data.items
         .sort((a, b) => a.index - b.index)
         .map((item) => ({
           index: item.index,
@@ -160,7 +164,12 @@ export function AdminPreparedTemplateBatchForm({ categoryPaths }: Props) {
         )
       );
 
-      const result = await publishPreparedTemplateBatchAction(formData);
+      const outcome = await publishPreparedTemplateBatchAction(formData);
+      if (!outcome.ok) {
+        setError(outcome.error);
+        return;
+      }
+      const result = outcome.data;
       const summary = `Publicados: ${result.created}. Falhas: ${result.failed}.`;
       const details = result.errors.slice(0, 3).map((entry) => `${entry.file}: ${entry.message}`).join(" | ");
       setMessage(details ? `${summary} ${details}` : summary);
@@ -336,9 +345,13 @@ export function AdminPreparedTemplateBatchForm({ categoryPaths }: Props) {
                       setProcessingItemId(item.id);
                       try {
                         const result = await setPreparedTemplateVisibilityInlineAction(item.id, !item.isPublic);
+                        if (!result.ok) {
+                          setError(result.error);
+                          return;
+                        }
                         setPublishedItems((prev) =>
                           prev.map((entry) =>
-                            entry.id === item.id ? { ...entry, isPublic: result.isPublic } : entry
+                            entry.id === item.id ? { ...entry, isPublic: result.data.isPublic } : entry
                           )
                         );
                       } catch (e) {
@@ -361,7 +374,11 @@ export function AdminPreparedTemplateBatchForm({ categoryPaths }: Props) {
                       setMessage(null);
                       setProcessingItemId(item.id);
                       try {
-                        await deletePreparedTemplateInlineAction(item.id);
+                        const result = await deletePreparedTemplateInlineAction(item.id);
+                        if (!result.ok) {
+                          setError(result.error);
+                          return;
+                        }
                         setPublishedItems((prev) => prev.filter((entry) => entry.id !== item.id));
                       } catch (e) {
                         const msg = e instanceof Error ? e.message : "Falha ao excluir modelo.";

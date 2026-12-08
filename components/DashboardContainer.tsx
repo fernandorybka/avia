@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useTransition } from "react";
+import { useState, useTransition } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { DashboardFilter } from "./DashboardFilter";
@@ -55,10 +55,13 @@ export function DashboardContainer({
   const [isPending, startTransition] = useTransition();
   const [templates, setTemplates] = useState<Template[]>(initialTemplates);
 
-  // Sync state with props when server provides new data (e.g. after revalidation or a page change)
-  useEffect(() => {
+  // Sync state with props when server provides new data (e.g. after revalidation or a page change).
+  // Adjusted during render, not in an effect, so there is no extra render with stale data.
+  const [syncedTemplates, setSyncedTemplates] = useState(initialTemplates);
+  if (syncedTemplates !== initialTemplates) {
+    setSyncedTemplates(initialTemplates);
     setTemplates(initialTemplates);
-  }, [initialTemplates]);
+  }
 
   // Changing the filter goes back to page 1, since the old page may not exist anymore
   const navigateToTags = (tags: string[]) => {

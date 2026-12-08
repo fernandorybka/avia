@@ -72,12 +72,10 @@ export function CadastrosViewer({
   const changeGroupOrder = async (nextOrder: string[]) => {
     const previous = groupOrder;
     setGroupOrder(nextOrder);
-    try {
-      await updateGroupOrderAction(nextOrder);
-    } catch (error) {
+    const result = await updateGroupOrderAction(nextOrder).catch(() => null);
+    if (!result?.ok) {
       setGroupOrder(previous);
-      toast.error("Erro ao salvar a ordem dos níveis.");
-      console.error(error);
+      toast.error(result?.error ?? "Erro ao salvar a ordem dos níveis.");
     }
   };
 
@@ -87,7 +85,11 @@ export function CadastrosViewer({
     setIsSavingGroup(true);
     try {
       const result = await updateGenerationGroupAction(selectedId, groupName);
-      setGenerations(prev => prev.map(g => g.id === selectedId ? { ...g, groupName: result.groupName } : g));
+      if (!result.ok) {
+        toast.error(result.error);
+        return;
+      }
+      setGenerations(prev => prev.map(g => g.id === selectedId ? { ...g, groupName: result.data.groupName } : g));
       toast.success("Nível atualizado.");
     } catch (error) {
       toast.error("Erro ao alterar o nível.");
@@ -103,7 +105,11 @@ export function CadastrosViewer({
 
     setIsDeleting(true);
     try {
-      await deleteGenerationAction(selectedId);
+      const result = await deleteGenerationAction(selectedId);
+      if (!result.ok) {
+        toast.error(result.error);
+        return;
+      }
       toast.success("Perfil excluído com sucesso.");
       
       const newGenerations = generations.filter(g => g.id !== selectedId);
@@ -146,14 +152,14 @@ export function CadastrosViewer({
     try {
       const result = await upsertGenerationValueAction(generationId, fieldKey, fieldValue);
       if (!result.ok) return result;
+      const saved = result.data;
       setGroupedValues(prev => {
         const current = prev[generationId] || [];
-        const saved = { id: result.id, generationId, fieldKey: result.fieldKey, fieldValue: result.fieldValue };
-        const exists = current.some(v => v.fieldKey === result.fieldKey);
+        const exists = current.some(v => v.fieldKey === saved.fieldKey);
         return {
           ...prev,
           [generationId]: exists
-            ? current.map(v => v.fieldKey === result.fieldKey ? saved : v)
+            ? current.map(v => v.fieldKey === saved.fieldKey ? saved : v)
             : [...current, saved],
         };
       });
@@ -169,7 +175,7 @@ export function CadastrosViewer({
     try {
       const result = await deleteGenerationValueAction(generationId, fieldKey);
       if (!result.ok) {
-        toast.error(result.error ?? "Erro ao excluir o campo.");
+        toast.error(result.error);
         return;
       }
       setGroupedValues(prev => ({

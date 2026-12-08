@@ -71,9 +71,12 @@ export function TemplateForm({ templateId, templateName, placeholders: initialPl
   });
 
   // Picking a cadastro brings its level along; a blank form starts without one
-  useEffect(() => {
+  // (adjusted during render, not in an effect)
+  const [syncedProfile, setSyncedProfile] = useState({ selectedProfile, pastGenerations });
+  if (syncedProfile.selectedProfile !== selectedProfile || syncedProfile.pastGenerations !== pastGenerations) {
+    setSyncedProfile({ selectedProfile, pastGenerations });
     setGroupName(pastGenerations.find(g => g.id === selectedProfile)?.groupName ?? null);
-  }, [selectedProfile, pastGenerations]);
+  }
 
   useEffect(() => {
     let active = true;
@@ -83,8 +86,13 @@ export function TemplateForm({ templateId, templateName, placeholders: initialPl
       } else {
         const generation = pastGenerations.find(g => g.id === selectedProfile);
         if (generation && active) {
-          const values = await fetchGenerationValuesAction(generation.id);
+          const result = await fetchGenerationValuesAction(generation.id);
           if (!active) return;
+          if (!result.ok) {
+            toast.error(result.error);
+            return;
+          }
+          const values = result.data;
           const newValues: Record<string, string> = {};
           
           // Ensure all template placeholders are cleared before filling from DB
@@ -149,6 +157,11 @@ export function TemplateForm({ templateId, templateName, placeholders: initialPl
     setIsSubmitting(true);
     try {
       const response = await createGenerationAction(templateId, genName.trim(), data, shouldSaveMap, groupName);
+      if (!response.ok) {
+        toast.error(response.error);
+        return;
+      }
+      const { generationId } = response.data;
 
       const downloadResponse = await fetch("/api/download", {
         method: "POST",
@@ -157,7 +170,7 @@ export function TemplateForm({ templateId, templateName, placeholders: initialPl
         },
         body: JSON.stringify({
           templateId,
-          generationId: response.generationId,
+          generationId,
           values: data,
         }),
       });
@@ -175,7 +188,8 @@ export function TemplateForm({ templateId, templateName, placeholders: initialPl
       });
       
       // Sync form with actually saved values to clear non-saved inputs
-      const savedValues = await fetchGenerationValuesAction(response.generationId);
+      const saved = await fetchGenerationValuesAction(generationId);
+      const savedValues = saved.ok ? saved.data : [];
       const syncedData: Record<string, string> = {};
       
       // Initialize all placeholders to empty first (to clear non-saved ones)
@@ -184,13 +198,13 @@ export function TemplateForm({ templateId, templateName, placeholders: initialPl
       savedValues.forEach(v => syncedData[v.fieldKey] = v.fieldValue);
       
       reset(syncedData);
-      setSelectedProfile(response.generationId);
+      setSelectedProfile(generationId);
       
       router.refresh();
       
     } catch (error) {
       console.error("Failed to create generation:", error);
-      alert("Houve um erro ao processar seu documento.");
+      toast.error("Houve um erro ao processar seu documento.");
     } finally {
       setIsSubmitting(false);
     }

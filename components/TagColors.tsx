@@ -35,9 +35,12 @@ export function TagColorsProvider({
 }) {
   const [colors, setColors] = React.useState(initialColors);
 
-  React.useEffect(() => {
+  // New colors from the server replace local ones (adjusted during render, not in an effect)
+  const [syncedColors, setSyncedColors] = React.useState(initialColors);
+  if (syncedColors !== initialColors) {
+    setSyncedColors(initialColors);
     setColors(initialColors);
-  }, [initialColors]);
+  }
 
   const changeColor = React.useCallback((tag: string, color: string | null) => {
     let previous: string | undefined;
@@ -49,15 +52,18 @@ export function TagColorsProvider({
       return next;
     });
 
-    setTagColor(tag, color).catch(() => {
-      toast.error("Erro ao mudar a cor da etiqueta.");
-      setColors((current) => {
-        const next = { ...current };
-        if (previous) next[tag] = previous;
-        else delete next[tag];
-        return next;
+    setTagColor(tag, color)
+      .catch(() => null)
+      .then((result) => {
+        if (result?.ok) return;
+        toast.error(result?.error ?? "Erro ao mudar a cor da etiqueta.");
+        setColors((current) => {
+          const next = { ...current };
+          if (previous) next[tag] = previous;
+          else delete next[tag];
+          return next;
+        });
       });
-    });
   }, []);
 
   const value = React.useMemo(() => ({ colors, changeColor }), [colors, changeColor]);

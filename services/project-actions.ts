@@ -1,7 +1,7 @@
 "use server";
 
 import { randomUUID } from "node:crypto";
-import { and, eq, inArray, max, ne, notInArray } from "drizzle-orm";
+import { and, eq, inArray, max, ne, notInArray, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import { db } from "@/db";
 import {
@@ -23,6 +23,8 @@ import { paymentInputSchema, type PaymentInput } from "@/lib/projects";
 import { requireOwnedProject, requireProjectManager } from "@/lib/project-guard";
 import { decryptCents, decryptOptional } from "@/services/project-services";
 import {
+  hasPgErrorCode,
+  PG_DIVISION_BY_ZERO,
   ProjectError,
   requireId,
   requireText,
@@ -218,7 +220,24 @@ export async function applyBudgetVersionAction(
     const diff = matchBudgetItems(current, items, { matchByCode: mapping.code !== null, manualLinks });
     const matchedByIndex = new Map(diff.matched.map((match) => [match.incomingIndex, match.current.id]));
 
-    const statements: BatchItem<"pg">[] = [];
+    // FIRST statement of the batch (one transaction): claim the draft. The UPDATE locks the
+    // version row, so a concurrent apply of the same version (double click, two tabs) waits,
+    // then finds it no longer a draft: count = 0, 1/0 fails and that whole batch rolls back
+    // before writing anything. A batch can't say "fail if 0 rows", hence the division.
+    const statements: BatchItem<"pg">[] = [
+      db.execute(sql`
+        with claimed as (
+          update budget_versions
+          set status = 'applied',
+              sheet_name = ${encryptFieldValue(sheet.name)},
+              column_mapping = ${JSON.stringify(mapping)}::jsonb,
+              applied_at = now()
+          where id = ${version.id} and project_id = ${project.id} and status = 'draft'
+          returning id
+        )
+        select 1 / (select count(*)::int from claimed) as claimed
+      `),
+    ];
     const itemIds = items.map((_, index) => matchedByIndex.get(index) ?? randomUUID());
 
     items.forEach((item, index) => {
@@ -266,14 +285,15 @@ export async function applyBudgetVersionAction(
           position: index,
         }))
       ),
-      db
-        .update(budgetVersions)
-        .set({ status: "applied", sheetName: encryptFieldValue(sheet.name), columnMapping: mapping, appliedAt: new Date() })
-        .where(and(eq(budgetVersions.id, version.id), eq(budgetVersions.status, "draft"))),
       db.update(projects).set({ currentVersionId: version.id }).where(eq(projects.id, project.id))
     );
 
-    await db.batch(statements as [BatchItem<"pg">, ...BatchItem<"pg">[]]);
+    try {
+      await db.batch(statements as [BatchItem<"pg">, ...BatchItem<"pg">[]]);
+    } catch (error) {
+      if (hasPgErrorCode(error, PG_DIVISION_BY_ZERO)) throw new ProjectError("Essa planilha já foi aplicada.");
+      throw error;
+    }
     return { itemCount: items.length };
   });
 }

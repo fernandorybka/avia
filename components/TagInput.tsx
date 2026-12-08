@@ -41,10 +41,9 @@ export function TagInput({ templateId, initialTags, allAvailableTags }: TagInput
     setInputValue("");
     setOpen(false);
 
-    try {
-      await updateTemplateTags(templateId, newTags);
-    } catch {
-      toast.error("Erro ao atualizar etiquetas.");
+    const result = await updateTemplateTags(templateId, newTags).catch(() => null);
+    if (!result?.ok) {
+      toast.error(result?.error ?? "Erro ao atualizar etiquetas.");
       setTags(tags); // Rollback
     }
   };
@@ -53,10 +52,9 @@ export function TagInput({ templateId, initialTags, allAvailableTags }: TagInput
     const newTags = tags.filter((t) => t !== tagToRemove);
     setTags(newTags);
 
-    try {
-      await updateTemplateTags(templateId, newTags);
-    } catch {
-      toast.error("Erro ao remover etiqueta.");
+    const result = await updateTemplateTags(templateId, newTags).catch(() => null);
+    if (!result?.ok) {
+      toast.error(result?.error ?? "Erro ao remover etiqueta.");
       setTags(tags); // Rollback
     }
   };

@@ -1,12 +1,34 @@
 import PizZip from "pizzip";
+import { UserFacingError } from "@/lib/action-result";
+import { inspectZipContainer, ZipLimitError } from "@/lib/zip-limits";
 import { isValidWildcardKey, normalizeWildcardKey } from "@/lib/sanitize";
 import { resolveCanonicalWildcardKey } from "@/lib/wildcard-catalog";
+
+/*
+ * Every .docx here may come from an upload. It is checked as a zip (real decompressed size,
+ * entry count) before PizZip inflates it, so a zip bomb can't take the server down.
+ * A real template with images is a few MB; these limits leave plenty of room.
+ */
+export const MAX_DOCX_BYTES = 5 * 1024 * 1024;
+const DOCX_ZIP_LIMITS = { maxBytes: MAX_DOCX_BYTES, maxUncompressedBytes: 50 * 1024 * 1024, maxEntries: 1000 };
+
+function openDocxZip(buffer: Buffer): PizZip {
+  try {
+    inspectZipContainer(buffer, DOCX_ZIP_LIMITS);
+  } catch (error) {
+    if (error instanceof ZipLimitError) {
+      throw new UserFacingError("O arquivo .docx é inválido, protegido ou grande demais.");
+    }
+    throw error;
+  }
+  return new PizZip(buffer);
+}
 
 const BROAD_PLACEHOLDER_REGEX = /##((?:(?!##)[\s\S])*)##/gu;
 
 export async function parseDocxPlaceholders(buffer: Buffer) {
   try {
-    const zip = new PizZip(buffer);
+    const zip = openDocxZip(buffer);
     const files = Object.keys(zip.files);
     const targetXmlFiles = files.filter((filePath) => {
       if (!filePath.startsWith("word/") || !filePath.endsWith(".xml")) return false;
@@ -60,11 +82,30 @@ export async function parseDocxPlaceholders(buffer: Buffer) {
       placeholders: parsedPlaceholders,
     };
   } catch (error) {
-    console.error("Error parsing docx:", error);
-    throw new Error(
-      "Nao foi possivel ler o arquivo .docx. Verifique se o documento nao esta corrompido e tente novamente."
+    if (error instanceof UserFacingError) throw error;
+    console.error("Error parsing docx:", error instanceof Error ? error.constructor.name : typeof error);
+    throw new UserFacingError(
+      "Não foi possível ler o arquivo .docx. Verifique se o documento não está corrompido e tente novamente."
     );
   }
+}
+
+/** Throws a message for the person listing what is wrong with the template's wildcards. */
+export async function assertTemplateFormatting(buffer: Buffer): Promise<void> {
+  const check = await validateDocxTemplateFormatting(buffer);
+  if (check.isValid) return;
+
+  const unresolved = check.unresolvedPlaceholders.slice(0, 3).join(", ");
+  const invalid = check.invalidPlaceholders.slice(0, 3).join(", ");
+  const details = [
+    check.hasDanglingDelimiters ? "há delimitadores de coringa abertos/fechados de forma incorreta" : null,
+    unresolved ? `há campos que não podem ser substituídos automaticamente (${unresolved})` : null,
+    invalid ? `há coringas com formato inválido (${invalid})` : null,
+  ]
+    .filter(Boolean)
+    .join("; ");
+
+  throw new UserFacingError(`Erro de formatação no modelo: ${details}. Ajuste os coringas no Word e tente novamente.`);
 }
 
 export async function validateDocxTemplateFormatting(buffer: Buffer): Promise<{
@@ -215,7 +256,7 @@ function cleanXmlTags(xml: string): string {
  * Processes all XML files in a DOCX buffer to unsplit wildcards.
  */
 export function unsplitDocxTags(buffer: Buffer): Buffer {
-  const zip = new PizZip(buffer);
+  const zip = openDocxZip(buffer);
   const files = Object.keys(zip.files);
 
   // Keep scope tight to user-facing text containers.
@@ -241,7 +282,7 @@ export function unsplitDocxTags(buffer: Buffer): Buffer {
 
 export function generateDocx(buffer: Buffer, values: Record<string, string>): Buffer {
   // Keep original XML structure during generation to avoid corrupting tables.
-  const zip = new PizZip(buffer);
+  const zip = openDocxZip(buffer);
   const files = Object.keys(zip.files);
   const targetXmlFiles = files.filter(
     (filePath) =>
@@ -297,7 +338,7 @@ export function extractDocxSlotSummary(buffer: Buffer): {
   textWithSlots: string;
   slotCount: number;
 } {
-  const zip = new PizZip(buffer);
+  const zip = openDocxZip(buffer);
   const files = Object.keys(zip.files);
   const targetXmlFiles = files.filter((filePath) => {
     if (!filePath.startsWith("word/") || !filePath.endsWith(".xml")) return false;
@@ -326,7 +367,7 @@ export function extractDocxSlotSummary(buffer: Buffer): {
 }
 
 export function applyDocxSlotWildcards(buffer: Buffer, slotKeys: string[]): Buffer {
-  const zip = new PizZip(buffer);
+  const zip = openDocxZip(buffer);
   const files = Object.keys(zip.files);
   const targetXmlFiles = files.filter((filePath) => {
     if (!filePath.startsWith("word/") || !filePath.endsWith(".xml")) return false;

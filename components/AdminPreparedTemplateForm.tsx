@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { unstable_rethrow } from "next/navigation";
 import { Loader2, Sparkles, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -53,9 +54,13 @@ export function AdminPreparedTemplateForm({ categoryPaths }: Props) {
       const formData = new FormData();
       formData.set("file", file);
       const result = await suggestPreparedTemplateSlotsAction(formData);
-      setSuggestions(result.suggestions.map((item) => ({ ...item, keepBlank: false })));
-      if (!templateName.trim() && result.suggestedName) {
-        setTemplateName(result.suggestedName);
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+      setSuggestions(result.data.suggestions.map((item) => ({ ...item, keepBlank: false })));
+      if (!templateName.trim() && result.data.suggestedName) {
+        setTemplateName(result.data.suggestedName);
       }
     } catch (e) {
       const message = e instanceof Error ? e.message : "Falha ao sugerir coringas.";
@@ -84,14 +89,14 @@ export function AdminPreparedTemplateForm({ categoryPaths }: Props) {
           );
         }
 
-        try {
-          await createPreparedTemplateAction(formData);
-        } catch (e) {
-          if (e instanceof Error && e.message.includes("NEXT_REDIRECT")) {
-            throw e;
-          }
-          const message = e instanceof Error ? e.message : "Não foi possível publicar o modelo.";
-          setError(message);
+        // On success the action redirects; it only returns on failure
+        const result = await createPreparedTemplateAction(formData).catch((error: unknown) => {
+          // The success redirect arrives as a rejection: let Next.js navigate
+          unstable_rethrow(error);
+          return { ok: false as const, error: "Não foi possível publicar o modelo." };
+        });
+        if (!result.ok) {
+          setError(result.error);
         }
       }}
       className="grid gap-4 md:grid-cols-2"

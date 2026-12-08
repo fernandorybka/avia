@@ -24,6 +24,7 @@ import {
   getAllPreparedTemplates,
   getPreparedTemplateCategoryPaths,
 } from "@/services/prepared-template-services";
+import { preparedTemplateFormErrorMessage } from "@/lib/prepared-template-form-errors";
 
 type Props = {
   searchParams: Promise<{
@@ -37,6 +38,7 @@ type Props = {
       | "bulk-deleted"
       | "bulk-empty"
       | "renamed";
+    error?: string;
   }>;
 };
 
@@ -48,7 +50,8 @@ export default async function AdminPreparedTemplatesPage({ searchParams }: Props
     notFound();
   }
 
-  const { status } = await searchParams;
+  const { status, error } = await searchParams;
+  const errorMessage = preparedTemplateFormErrorMessage(error);
   const [templates, categories] = await Promise.all([
     getAllPreparedTemplates(),
     getPreparedTemplateCategoryPaths(),
@@ -72,6 +75,12 @@ export default async function AdminPreparedTemplatesPage({ searchParams }: Props
               </p>
             </div>
           </div>
+
+          {errorMessage && (
+            <div role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+              {errorMessage}
+            </div>
+          )}
 
           {status === "uploaded" && (
             <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-700 dark:text-emerald-300">

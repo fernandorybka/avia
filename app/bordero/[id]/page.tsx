@@ -7,7 +7,7 @@ import { audienceOf, boxOfficeOf, formatDateBR, resultOf } from "@/lib/bordero";
 import { formatPrice } from "@/lib/money";
 import { getBorderoPerformance } from "@/services/bordero-services";
 
-/** The night's box office report, laid out to be printed or saved as PDF. Access is checked by the layout. */
+/** The night's box office report, laid out to be printed or saved as PDF. getBorderoPerformance checks access. */
 export default async function BorderoPerformancePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const p = await getBorderoPerformance(id);

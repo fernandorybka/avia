@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { unstable_rethrow } from "next/navigation";
 import { Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -33,10 +34,11 @@ export function AdminRenameTemplateDialog({
   const handleSubmit = async (formData: FormData) => {
     setIsPending(true);
     // On success the action redirects (the page shows the confirmation); it only returns on failure
-    const result = await renamePreparedTemplateAction(formData).catch(() => ({
-      ok: false as const,
-      error: "Erro ao renomear modelo.",
-    }));
+    const result = await renamePreparedTemplateAction(formData).catch((error: unknown) => {
+      // The success redirect arrives as a rejection: let Next.js navigate
+      unstable_rethrow(error);
+      return { ok: false as const, error: "Erro ao renomear modelo." };
+    });
     setIsPending(false);
     if (!result.ok) {
       toast.error(result.error);

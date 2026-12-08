@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { unstable_rethrow } from "next/navigation";
 import { Loader2, Sparkles, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -89,10 +90,11 @@ export function AdminPreparedTemplateForm({ categoryPaths }: Props) {
         }
 
         // On success the action redirects; it only returns on failure
-        const result = await createPreparedTemplateAction(formData).catch(() => ({
-          ok: false as const,
-          error: "Não foi possível publicar o modelo.",
-        }));
+        const result = await createPreparedTemplateAction(formData).catch((error: unknown) => {
+          // The success redirect arrives as a rejection: let Next.js navigate
+          unstable_rethrow(error);
+          return { ok: false as const, error: "Não foi possível publicar o modelo." };
+        });
         if (!result.ok) {
           setError(result.error);
         }

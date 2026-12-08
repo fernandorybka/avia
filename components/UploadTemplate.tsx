@@ -1,6 +1,7 @@
 "use client";
 
 import { useFormStatus } from "react-dom";
+import { unstable_rethrow } from "next/navigation";
 import { uploadTemplateAction } from "@/services/document-actions";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
@@ -121,10 +122,11 @@ export function UploadTemplate({ allAvailableTags }: UploadTemplateProps) {
 
             setFileError(null);
             // On success the action redirects to the new template; it only returns on failure
-            const result = await uploadTemplateAction(formData).catch(() => ({
-              ok: false as const,
-              error: "Ops, deu um soluço no envio. Tente novamente em instantes.",
-            }));
+            const result = await uploadTemplateAction(formData).catch((error: unknown) => {
+              // The success redirect arrives as a rejection: let Next.js navigate
+              unstable_rethrow(error);
+              return { ok: false as const, error: "Ops, deu um soluço no envio. Tente novamente em instantes." };
+            });
             if (!result.ok) {
               setFileError(result.error);
               toast.error(result.error);

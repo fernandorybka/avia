@@ -147,3 +147,16 @@ test("compact formats", () => {
   assert.equal(formatCompactPrice(12000), "R$\u00a012\u00a0mil");
   assert.equal(formatCompactPrice(-1200), "\u2212R$\u00a01,2\u00a0mil");
 });
+
+/* ---------- final review fixes ---------- */
+
+test("a cut by a blank Tipo/Cidade survives the URL", () => {
+  const state = { showId: null, cuts: { kind: "", city: "" }, tab: "kind" as const, sort: defaultSort("kind") };
+  assert.deepEqual(parseAnalysisState(new URLSearchParams(analysisStateToQuery(state))), state);
+  assert.deepEqual(parseAnalysisState(new URLSearchParams("ano=")).cuts, {}, "a blank year is still ignored");
+});
+
+test("a show id that no longer exists is ignored", () => {
+  assert.equal(parseAnalysisState(new URLSearchParams("show=gone"), new Set(["s1"])).showId, null);
+  assert.equal(parseAnalysisState(new URLSearchParams("show=s1"), new Set(["s1"])).showId, "s1");
+});

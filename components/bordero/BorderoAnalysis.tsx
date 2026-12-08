@@ -32,7 +32,7 @@ export function BorderoAnalysis({ shows, performances }: { shows: BorderoShow[];
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const state = parseAnalysisState(new URLSearchParams(searchParams));
+  const state = parseAnalysisState(new URLSearchParams(searchParams), new Set(shows.map((show) => show.id)));
   const { showId, cuts, tab, sort } = state;
 
   if (performances.length === 0) {

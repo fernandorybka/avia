@@ -125,14 +125,17 @@ function findKey<K extends string>(map: Record<K, string>, value: string | null)
   return (Object.keys(map) as K[]).find((key) => map[key] === value);
 }
 
-export function parseAnalysisState(params: URLSearchParams): AnalysisState {
-  const showId = params.get("show")?.trim() || null;
+/** `knownShowIds`: when given, a show id outside it (e.g. a deleted show in an old link) is ignored. */
+export function parseAnalysisState(params: URLSearchParams, knownShowIds?: ReadonlySet<string>): AnalysisState {
+  const rawShowId = params.get("show")?.trim() || null;
+  const showId = rawShowId && knownShowIds && !knownShowIds.has(rawShowId) ? null : rawShowId;
 
   const cuts: Cuts = {};
   for (const key of CUT_KEYS) {
     const value = params.get(CUT_PARAMS[key])?.trim();
-    if (!value || value.length > MAX_CUT_LENGTH) continue;
-    if (key === "year" && !/^\d{4}$/.test(value)) continue;
+    // A blank Tipo/Cidade is a real group ("Sem tipo", "Sem cidade"), so "" is a valid cut
+    if (value === undefined || value.length > MAX_CUT_LENGTH) continue;
+    if (key === "year" ? !/^\d{4}$/.test(value) : value === "" && key !== "kind" && key !== "city") continue;
     cuts[key] = value;
   }
 

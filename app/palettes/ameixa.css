@@ -1,0 +1,75 @@
+/* Ameixa — roxo ameixa com rosa vivo. Ativada por <html data-palette="ameixa"> (components/PaletteSwitcher.tsx). */
+
+html[data-palette="ameixa"] {
+  --background: #fbf8fc;
+  --foreground: #2b1736;
+  --card: #ffffff;
+  --card-foreground: #2b1736;
+  --popover: #ffffff;
+  --popover-foreground: #2b1736;
+  --primary: #7b2d8e;
+  --primary-foreground: #ffffff;
+  --secondary: #f1e6f4;
+  --secondary-foreground: #5a2369;
+  --muted: #f5eff7;
+  --muted-foreground: #7d6886;
+  --accent: #e85d8a;
+  --accent-foreground: #ffffff;
+  --border: #e5d7ea;
+  --input: #e5d7ea;
+  --ring: #7b2d8e;
+  --chart-1: #7b2d8e;
+  --chart-2: #a259b5;
+  --chart-3: #c992d6;
+  --chart-4: #e85d8a;
+  --chart-5: #f2a7c0;
+  --record: #e85d8a;
+  --sidebar: #f5eff7;
+  --sidebar-foreground: #2b1736;
+  --sidebar-primary: #7b2d8e;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #f1e6f4;
+  --sidebar-accent-foreground: #5a2369;
+  --sidebar-border: #e5d7ea;
+  --sidebar-ring: #7b2d8e;
+  --logo: #e85d8a;
+  --bg-from: #efe3f3;
+  --bg-to: #fdfbfe;
+}
+
+html[data-palette="ameixa"].dark {
+  --background: #170e1c;
+  --foreground: #eee2f2;
+  --card: #22152a;
+  --card-foreground: #eee2f2;
+  --popover: #22152a;
+  --popover-foreground: #eee2f2;
+  --primary: #c27ad6;
+  --primary-foreground: #250a2e;
+  --secondary: #2d1d36;
+  --secondary-foreground: #e5d3ec;
+  --muted: #241829;
+  --muted-foreground: #a892b0;
+  --accent: #ff7aa5;
+  --accent-foreground: #3a0717;
+  --border: #3d2948;
+  --input: #3d2948;
+  --ring: #c27ad6;
+  --chart-1: #c27ad6;
+  --chart-2: #9b55b0;
+  --chart-3: #e0b3ec;
+  --chart-4: #ff7aa5;
+  --chart-5: #ffb3cb;
+  --record: #ff7aa5;
+  --sidebar: #241829;
+  --sidebar-foreground: #eee2f2;
+  --sidebar-primary: #c27ad6;
+  --sidebar-primary-foreground: #250a2e;
+  --sidebar-accent: #2d1d36;
+  --sidebar-accent-foreground: #e5d3ec;
+  --sidebar-border: #3d2948;
+  --sidebar-ring: #c27ad6;
+  --logo: #ff7aa5;
+  --bg-from: #0c0610;
+  --bg-to: #22152a;
+}

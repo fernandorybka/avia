@@ -1,0 +1,75 @@
+/* Ardósia — cinza-azulado sóbrio com azul corporativo. Ativada por <html data-palette="ardosia"> (components/PaletteSwitcher.tsx). */
+
+html[data-palette="ardosia"] {
+  --background: #f8fafc;
+  --foreground: #0f172a;
+  --card: #ffffff;
+  --card-foreground: #0f172a;
+  --popover: #ffffff;
+  --popover-foreground: #0f172a;
+  --primary: #2563eb;
+  --primary-foreground: #ffffff;
+  --secondary: #f1f5f9;
+  --secondary-foreground: #334155;
+  --muted: #f1f5f9;
+  --muted-foreground: #64748b;
+  --accent: #0ea5e9;
+  --accent-foreground: #ffffff;
+  --border: #e2e8f0;
+  --input: #e2e8f0;
+  --ring: #2563eb;
+  --chart-1: #2563eb;
+  --chart-2: #3b82f6;
+  --chart-3: #93c5fd;
+  --chart-4: #0ea5e9;
+  --chart-5: #64748b;
+  --record: #9333ea;
+  --sidebar: #f1f5f9;
+  --sidebar-foreground: #0f172a;
+  --sidebar-primary: #2563eb;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #f1f5f9;
+  --sidebar-accent-foreground: #334155;
+  --sidebar-border: #e2e8f0;
+  --sidebar-ring: #2563eb;
+  --logo: #ff3939;
+  --bg-from: #e2e8f0;
+  --bg-to: #ffffff;
+}
+
+html[data-palette="ardosia"].dark {
+  --background: #0b1120;
+  --foreground: #e2e8f0;
+  --card: #111a2e;
+  --card-foreground: #e2e8f0;
+  --popover: #111a2e;
+  --popover-foreground: #e2e8f0;
+  --primary: #60a5fa;
+  --primary-foreground: #0b1a33;
+  --secondary: #1e293b;
+  --secondary-foreground: #e2e8f0;
+  --muted: #172033;
+  --muted-foreground: #94a3b8;
+  --accent: #38bdf8;
+  --accent-foreground: #04202e;
+  --border: #1f2a3f;
+  --input: #1f2a3f;
+  --ring: #60a5fa;
+  --chart-1: #60a5fa;
+  --chart-2: #93c5fd;
+  --chart-3: #2563eb;
+  --chart-4: #38bdf8;
+  --chart-5: #94a3b8;
+  --record: #c084fc;
+  --sidebar: #172033;
+  --sidebar-foreground: #e2e8f0;
+  --sidebar-primary: #60a5fa;
+  --sidebar-primary-foreground: #0b1a33;
+  --sidebar-accent: #1e293b;
+  --sidebar-accent-foreground: #e2e8f0;
+  --sidebar-border: #1f2a3f;
+  --sidebar-ring: #60a5fa;
+  --logo: #ff5a5a;
+  --bg-from: #050914;
+  --bg-to: #151f35;
+}

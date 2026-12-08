@@ -5,7 +5,7 @@ const LETTERS = ["a", "v", "i", "a", "!"];
 export function AppLoading() {
   return (
     <div role="status" aria-live="polite" className="app-loading fixed inset-0 z-50 flex flex-col items-center justify-center gap-6">
-      <div aria-hidden className="flex items-end font-logo text-8xl leading-none text-[#ff3939] drop-shadow-md sm:text-9xl">
+      <div aria-hidden className="flex items-end font-logo text-8xl leading-none text-logo drop-shadow-md sm:text-9xl">
         {LETTERS.map((letter, index) => (
           <span key={index} className="app-loading-letter" style={{ animationDelay: `${index * 0.1}s` }}>
             {letter}

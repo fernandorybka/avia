@@ -11,6 +11,7 @@ export const PERMISSIONS = [
   "projects:use", // Projetos module (each person still only sees their own projects)
   "users:manage", // /admin/usuarios: grant and revoke roles
   "bordero:manage", // /bordero: box office history and analysis (admin only for now)
+  "appearance:palettes", // Color palette switcher in the header (admin only for now)
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];

@@ -52,7 +52,7 @@ export default function AjudaPage() {
                 Como configurar modelos
               </h1>
               <p className="text-muted-foreground max-w-2xl text-[1.25rem] pt-8">
-                O <span className="font-logo font-normal text-[#ff3939]">avia!</span> usa um sistema de <strong>coringas</strong> para identificar os campos variáveis do seu documento. Você escreve o modelo uma vez, e o sistema preenche automaticamente a cada geração.
+                O <span className="font-logo font-normal text-logo">avia!</span> usa um sistema de <strong>coringas</strong> para identificar os campos variáveis do seu documento. Você escreve o modelo uma vez, e o sistema preenche automaticamente a cada geração.
               </p>
             </div>
           </div>

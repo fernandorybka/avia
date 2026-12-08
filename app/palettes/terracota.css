@@ -1,0 +1,75 @@
+/* Terracota — barro queimado, creme e verde-oliva. Ativada por <html data-palette="terracota"> (components/PaletteSwitcher.tsx). */
+
+html[data-palette="terracota"] {
+  --background: #fbf6f0;
+  --foreground: #3a2418;
+  --card: #fffdfa;
+  --card-foreground: #3a2418;
+  --popover: #fffdfa;
+  --popover-foreground: #3a2418;
+  --primary: #c2562f;
+  --primary-foreground: #ffffff;
+  --secondary: #f3e6d8;
+  --secondary-foreground: #6b3b22;
+  --muted: #f6ede3;
+  --muted-foreground: #8a6d5c;
+  --accent: #6b7f3a;
+  --accent-foreground: #ffffff;
+  --border: #ead9c6;
+  --input: #ead9c6;
+  --ring: #c2562f;
+  --chart-1: #c2562f;
+  --chart-2: #e08a5a;
+  --chart-3: #d9b38c;
+  --chart-4: #6b7f3a;
+  --chart-5: #8c3b1f;
+  --record: #6b7f3a;
+  --sidebar: #f6ede3;
+  --sidebar-foreground: #3a2418;
+  --sidebar-primary: #c2562f;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #f3e6d8;
+  --sidebar-accent-foreground: #6b3b22;
+  --sidebar-border: #ead9c6;
+  --sidebar-ring: #c2562f;
+  --logo: #c2562f;
+  --bg-from: #f1e4d4;
+  --bg-to: #fffaf4;
+}
+
+html[data-palette="terracota"].dark {
+  --background: #1e1511;
+  --foreground: #f1e3d6;
+  --card: #2a1e18;
+  --card-foreground: #f1e3d6;
+  --popover: #2a1e18;
+  --popover-foreground: #f1e3d6;
+  --primary: #e2774c;
+  --primary-foreground: #2a1105;
+  --secondary: #33251d;
+  --secondary-foreground: #ecd8c6;
+  --muted: #2b201a;
+  --muted-foreground: #b39a88;
+  --accent: #9bb05c;
+  --accent-foreground: #1a2006;
+  --border: #44332a;
+  --input: #44332a;
+  --ring: #e2774c;
+  --chart-1: #e2774c;
+  --chart-2: #f0a578;
+  --chart-3: #d9b38c;
+  --chart-4: #9bb05c;
+  --chart-5: #b6522d;
+  --record: #9bb05c;
+  --sidebar: #2b201a;
+  --sidebar-foreground: #f1e3d6;
+  --sidebar-primary: #e2774c;
+  --sidebar-primary-foreground: #2a1105;
+  --sidebar-accent: #33251d;
+  --sidebar-accent-foreground: #ecd8c6;
+  --sidebar-border: #44332a;
+  --sidebar-ring: #e2774c;
+  --logo: #e2774c;
+  --bg-from: #120c09;
+  --bg-to: #2a1e18;
+}

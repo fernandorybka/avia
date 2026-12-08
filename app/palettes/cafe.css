@@ -1,0 +1,75 @@
+/* Café — marrom espresso, caramelo e papel. Ativada por <html data-palette="cafe"> (components/PaletteSwitcher.tsx). */
+
+html[data-palette="cafe"] {
+  --background: #f8f4ef;
+  --foreground: #2e2219;
+  --card: #fffcf8;
+  --card-foreground: #2e2219;
+  --popover: #fffcf8;
+  --popover-foreground: #2e2219;
+  --primary: #6f4e37;
+  --primary-foreground: #ffffff;
+  --secondary: #eee4d9;
+  --secondary-foreground: #4e3626;
+  --muted: #f3ece4;
+  --muted-foreground: #85725f;
+  --accent: #c8963e;
+  --accent-foreground: #ffffff;
+  --border: #e3d6c8;
+  --input: #e3d6c8;
+  --ring: #6f4e37;
+  --chart-1: #6f4e37;
+  --chart-2: #a47551;
+  --chart-3: #d2b48c;
+  --chart-4: #c8963e;
+  --chart-5: #4b3427;
+  --record: #c8963e;
+  --sidebar: #f3ece4;
+  --sidebar-foreground: #2e2219;
+  --sidebar-primary: #6f4e37;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #eee4d9;
+  --sidebar-accent-foreground: #4e3626;
+  --sidebar-border: #e3d6c8;
+  --sidebar-ring: #6f4e37;
+  --logo: #b5452f;
+  --bg-from: #ece2d6;
+  --bg-to: #fdfaf6;
+}
+
+html[data-palette="cafe"].dark {
+  --background: #1a1410;
+  --foreground: #eee3d6;
+  --card: #241c16;
+  --card-foreground: #eee3d6;
+  --popover: #241c16;
+  --popover-foreground: #eee3d6;
+  --primary: #d1a273;
+  --primary-foreground: #2a1a0d;
+  --secondary: #2f251d;
+  --secondary-foreground: #e6d6c4;
+  --muted: #261e18;
+  --muted-foreground: #ab9884;
+  --accent: #e0b25a;
+  --accent-foreground: #2b1d00;
+  --border: #3e3229;
+  --input: #3e3229;
+  --ring: #d1a273;
+  --chart-1: #d1a273;
+  --chart-2: #e8c49c;
+  --chart-3: #a47551;
+  --chart-4: #e0b25a;
+  --chart-5: #8a6247;
+  --record: #e0b25a;
+  --sidebar: #261e18;
+  --sidebar-foreground: #eee3d6;
+  --sidebar-primary: #d1a273;
+  --sidebar-primary-foreground: #2a1a0d;
+  --sidebar-accent: #2f251d;
+  --sidebar-accent-foreground: #e6d6c4;
+  --sidebar-border: #3e3229;
+  --sidebar-ring: #d1a273;
+  --logo: #e06a4f;
+  --bg-from: #0f0b08;
+  --bg-to: #261d16;
+}

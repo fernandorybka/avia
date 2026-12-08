@@ -2,6 +2,18 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
+/* Alternative color palettes, picked in components/PaletteSwitcher.tsx (html[data-palette]). */
+@import "./palettes/oceano.css";
+@import "./palettes/terracota.css";
+@import "./palettes/ameixa.css";
+@import "./palettes/floresta.css";
+@import "./palettes/indigo.css";
+@import "./palettes/cafe.css";
+@import "./palettes/lima.css";
+@import "./palettes/chiclete.css";
+@import "./palettes/ardosia.css";
+@import "./palettes/por-do-sol.css";
+
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
@@ -19,6 +31,7 @@
   --color-sidebar: var(--sidebar);
   --color-chart-5: var(--chart-5);
   --color-record: var(--record);
+  --color-logo: var(--logo);
   --color-chart-4: var(--chart-4);
   --color-chart-3: var(--chart-3);
   --color-chart-2: var(--chart-2);
@@ -100,6 +113,9 @@
   --spacing: 0.25rem;
   --background: oklch(1.0000 0 0);
   --foreground: oklch(0.2686 0 0);
+  --logo: #ff3939;
+  --bg-from: #e9e9e9;
+  --bg-to: #ffffff;
 }
 
 .dark {
@@ -140,6 +156,8 @@
   --font-serif: ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
   --radius: 0.625rem;
+  --bg-from: #000000;
+  --bg-to: #232323;
 }
 
 @theme inline {
@@ -278,11 +296,8 @@
    (iOS Safari ignores "fixed" and scrolls it with the page). */
 body {
   min-height: 100vh;
-  background-image: linear-gradient(to top, #e9e9e9 0%, white 100%);
+  background-image: linear-gradient(to top, var(--bg-from) 0%, var(--bg-to) 100%);
   background-attachment: fixed;
-}
-.dark body {
-  background-image: linear-gradient(to top, #000000 0%, #232323 100%);
 }
 /* App loading screen (components/AppLoading.tsx). Fades in after a beat so fast loads don't flash. */
 .app-loading {

@@ -1,0 +1,75 @@
+/* Lima — preto e branco radical com verde-limão elétrico. Ativada por <html data-palette="lima"> (components/PaletteSwitcher.tsx). */
+
+html[data-palette="lima"] {
+  --background: #fafafa;
+  --foreground: #0a0a0a;
+  --card: #ffffff;
+  --card-foreground: #0a0a0a;
+  --popover: #ffffff;
+  --popover-foreground: #0a0a0a;
+  --primary: #0a0a0a;
+  --primary-foreground: #d4ff3a;
+  --secondary: #f0f0f0;
+  --secondary-foreground: #171717;
+  --muted: #f4f4f4;
+  --muted-foreground: #6b6b6b;
+  --accent: #d4ff3a;
+  --accent-foreground: #0a0a0a;
+  --border: #e2e2e2;
+  --input: #e2e2e2;
+  --ring: #0a0a0a;
+  --chart-1: #0a0a0a;
+  --chart-2: #4d4d4d;
+  --chart-3: #9a9a9a;
+  --chart-4: #a3cc00;
+  --chart-5: #d4ff3a;
+  --record: #a3cc00;
+  --sidebar: #f4f4f4;
+  --sidebar-foreground: #0a0a0a;
+  --sidebar-primary: #0a0a0a;
+  --sidebar-primary-foreground: #d4ff3a;
+  --sidebar-accent: #f0f0f0;
+  --sidebar-accent-foreground: #171717;
+  --sidebar-border: #e2e2e2;
+  --sidebar-ring: #0a0a0a;
+  --logo: #0a0a0a;
+  --bg-from: #ededed;
+  --bg-to: #ffffff;
+}
+
+html[data-palette="lima"].dark {
+  --background: #0a0a0a;
+  --foreground: #f2f2f2;
+  --card: #141414;
+  --card-foreground: #f2f2f2;
+  --popover: #141414;
+  --popover-foreground: #f2f2f2;
+  --primary: #d4ff3a;
+  --primary-foreground: #0a0a0a;
+  --secondary: #1c1c1c;
+  --secondary-foreground: #f2f2f2;
+  --muted: #161616;
+  --muted-foreground: #8c8c8c;
+  --accent: #d4ff3a;
+  --accent-foreground: #0a0a0a;
+  --border: #2a2a2a;
+  --input: #2a2a2a;
+  --ring: #d4ff3a;
+  --chart-1: #d4ff3a;
+  --chart-2: #a3cc00;
+  --chart-3: #f2f2f2;
+  --chart-4: #8c8c8c;
+  --chart-5: #4d4d4d;
+  --record: #ff4fd8;
+  --sidebar: #161616;
+  --sidebar-foreground: #f2f2f2;
+  --sidebar-primary: #d4ff3a;
+  --sidebar-primary-foreground: #0a0a0a;
+  --sidebar-accent: #1c1c1c;
+  --sidebar-accent-foreground: #f2f2f2;
+  --sidebar-border: #2a2a2a;
+  --sidebar-ring: #d4ff3a;
+  --logo: #d4ff3a;
+  --bg-from: #000000;
+  --bg-to: #161616;
+}

@@ -1,0 +1,75 @@
+/* Chiclete — rosa choque com verde-menta. Ativada por <html data-palette="chiclete"> (components/PaletteSwitcher.tsx). */
+
+html[data-palette="chiclete"] {
+  --background: #fff7fb;
+  --foreground: #3a0f2a;
+  --card: #ffffff;
+  --card-foreground: #3a0f2a;
+  --popover: #ffffff;
+  --popover-foreground: #3a0f2a;
+  --primary: #e11d74;
+  --primary-foreground: #ffffff;
+  --secondary: #fde4f0;
+  --secondary-foreground: #8a1450;
+  --muted: #fdf0f6;
+  --muted-foreground: #8f6a7d;
+  --accent: #2ec4a5;
+  --accent-foreground: #04261f;
+  --border: #f6d3e4;
+  --input: #f6d3e4;
+  --ring: #e11d74;
+  --chart-1: #e11d74;
+  --chart-2: #f06aa6;
+  --chart-3: #f9a8cc;
+  --chart-4: #2ec4a5;
+  --chart-5: #8be0cc;
+  --record: #2ec4a5;
+  --sidebar: #fdf0f6;
+  --sidebar-foreground: #3a0f2a;
+  --sidebar-primary: #e11d74;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #fde4f0;
+  --sidebar-accent-foreground: #8a1450;
+  --sidebar-border: #f6d3e4;
+  --sidebar-ring: #e11d74;
+  --logo: #e11d74;
+  --bg-from: #fde3ef;
+  --bg-to: #fffafc;
+}
+
+html[data-palette="chiclete"].dark {
+  --background: #1c0a14;
+  --foreground: #fbe3ee;
+  --card: #27101d;
+  --card-foreground: #fbe3ee;
+  --popover: #27101d;
+  --popover-foreground: #fbe3ee;
+  --primary: #ff5fa2;
+  --primary-foreground: #3a0018;
+  --secondary: #33162a;
+  --secondary-foreground: #f7d6e6;
+  --muted: #2a1222;
+  --muted-foreground: #c095aa;
+  --accent: #4fe0c2;
+  --accent-foreground: #03261f;
+  --border: #46213a;
+  --input: #46213a;
+  --ring: #ff5fa2;
+  --chart-1: #ff5fa2;
+  --chart-2: #ff94c2;
+  --chart-3: #c2336f;
+  --chart-4: #4fe0c2;
+  --chart-5: #9df0de;
+  --record: #4fe0c2;
+  --sidebar: #2a1222;
+  --sidebar-foreground: #fbe3ee;
+  --sidebar-primary: #ff5fa2;
+  --sidebar-primary-foreground: #3a0018;
+  --sidebar-accent: #33162a;
+  --sidebar-accent-foreground: #f7d6e6;
+  --sidebar-border: #46213a;
+  --sidebar-ring: #ff5fa2;
+  --logo: #ff5fa2;
+  --bg-from: #12050c;
+  --bg-to: #2a1020;
+}

@@ -1,0 +1,75 @@
+/* Oceano — teal profundo com laranja-areia de destaque. Ativada por <html data-palette="oceano"> (components/PaletteSwitcher.tsx). */
+
+html[data-palette="oceano"] {
+  --background: #f5f9fa;
+  --foreground: #0f2a33;
+  --card: #ffffff;
+  --card-foreground: #0f2a33;
+  --popover: #ffffff;
+  --popover-foreground: #0f2a33;
+  --primary: #0e7c86;
+  --primary-foreground: #ffffff;
+  --secondary: #e3f0f2;
+  --secondary-foreground: #164e57;
+  --muted: #edf4f5;
+  --muted-foreground: #5b7780;
+  --accent: #f4a259;
+  --accent-foreground: #3b1f00;
+  --border: #d3e3e6;
+  --input: #d3e3e6;
+  --ring: #0e7c86;
+  --chart-1: #0e7c86;
+  --chart-2: #2aa3a8;
+  --chart-3: #6cc4c4;
+  --chart-4: #f4a259;
+  --chart-5: #e76f51;
+  --record: #e76f51;
+  --sidebar: #edf4f5;
+  --sidebar-foreground: #0f2a33;
+  --sidebar-primary: #0e7c86;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #e3f0f2;
+  --sidebar-accent-foreground: #164e57;
+  --sidebar-border: #d3e3e6;
+  --sidebar-ring: #0e7c86;
+  --logo: #ff6b4a;
+  --bg-from: #e3eef0;
+  --bg-to: #fbfdfd;
+}
+
+html[data-palette="oceano"].dark {
+  --background: #0b1a1f;
+  --foreground: #dcecef;
+  --card: #112830;
+  --card-foreground: #dcecef;
+  --popover: #112830;
+  --popover-foreground: #dcecef;
+  --primary: #2ec4c4;
+  --primary-foreground: #04262a;
+  --secondary: #16323a;
+  --secondary-foreground: #cfe6ea;
+  --muted: #132a31;
+  --muted-foreground: #8aa9b0;
+  --accent: #f4a259;
+  --accent-foreground: #2a1500;
+  --border: #20414a;
+  --input: #20414a;
+  --ring: #2ec4c4;
+  --chart-1: #2ec4c4;
+  --chart-2: #6fd8d8;
+  --chart-3: #1b8f99;
+  --chart-4: #f4a259;
+  --chart-5: #ff7f5e;
+  --record: #ff7f5e;
+  --sidebar: #132a31;
+  --sidebar-foreground: #dcecef;
+  --sidebar-primary: #2ec4c4;
+  --sidebar-primary-foreground: #04262a;
+  --sidebar-accent: #16323a;
+  --sidebar-accent-foreground: #cfe6ea;
+  --sidebar-border: #20414a;
+  --sidebar-ring: #2ec4c4;
+  --logo: #ff7f5e;
+  --bg-from: #050e11;
+  --bg-to: #10262d;
+}

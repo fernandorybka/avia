@@ -24,8 +24,8 @@ export default function HomePage() {
         <section className="relative flex justify-center py-10 sm:py-14">
           {/* Decorative background glows */}
           <div className="absolute top-1/2 left-1/2 -z-10 h-[420px] w-[420px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary/10 blur-3xl sm:h-[560px] sm:w-[560px]" />
-          <div className="absolute top-0 left-1/4 -z-10 h-[220px] w-[220px] rounded-full bg-[#ff3939]/10 blur-3xl sm:h-[300px] sm:w-[300px]" />
-          <h1 className="font-logo font-normal text-7xl sm:text-9xl md:text-[10rem] tracking-tight text-[#ff3939] drop-shadow-sm transition-all duration-500 hover:scale-105 select-none">
+          <div className="absolute top-0 left-1/4 -z-10 h-[220px] w-[220px] rounded-full bg-logo/10 blur-3xl sm:h-[300px] sm:w-[300px]" />
+          <h1 className="font-logo font-normal text-7xl sm:text-9xl md:text-[10rem] tracking-tight text-logo drop-shadow-sm transition-all duration-500 hover:scale-105 select-none">
             avia!
           </h1>
         </section>

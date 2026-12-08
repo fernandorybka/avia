@@ -1,0 +1,75 @@
+/* Índigo & Coral — azul-violeta frio com coral quente. Ativada por <html data-palette="indigo"> (components/PaletteSwitcher.tsx). */
+
+html[data-palette="indigo"] {
+  --background: #f7f7fc;
+  --foreground: #1b1a3a;
+  --card: #ffffff;
+  --card-foreground: #1b1a3a;
+  --popover: #ffffff;
+  --popover-foreground: #1b1a3a;
+  --primary: #4338ca;
+  --primary-foreground: #ffffff;
+  --secondary: #eceafb;
+  --secondary-foreground: #312e81;
+  --muted: #f2f1fa;
+  --muted-foreground: #6b6a8a;
+  --accent: #ff6f61;
+  --accent-foreground: #ffffff;
+  --border: #e0def5;
+  --input: #e0def5;
+  --ring: #4338ca;
+  --chart-1: #4338ca;
+  --chart-2: #6d63e0;
+  --chart-3: #a5a0f0;
+  --chart-4: #ff6f61;
+  --chart-5: #ffb199;
+  --record: #ff6f61;
+  --sidebar: #f2f1fa;
+  --sidebar-foreground: #1b1a3a;
+  --sidebar-primary: #4338ca;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #eceafb;
+  --sidebar-accent-foreground: #312e81;
+  --sidebar-border: #e0def5;
+  --sidebar-ring: #4338ca;
+  --logo: #ff6f61;
+  --bg-from: #e7e6f7;
+  --bg-to: #fdfdff;
+}
+
+html[data-palette="indigo"].dark {
+  --background: #0e0d1f;
+  --foreground: #e4e3f7;
+  --card: #171630;
+  --card-foreground: #e4e3f7;
+  --popover: #171630;
+  --popover-foreground: #e4e3f7;
+  --primary: #8b84ff;
+  --primary-foreground: #120f3d;
+  --secondary: #201f3d;
+  --secondary-foreground: #dcdaf7;
+  --muted: #1a1934;
+  --muted-foreground: #9c9bc0;
+  --accent: #ff8a7d;
+  --accent-foreground: #3a0a05;
+  --border: #2e2c55;
+  --input: #2e2c55;
+  --ring: #8b84ff;
+  --chart-1: #8b84ff;
+  --chart-2: #b4afff;
+  --chart-3: #5a52d6;
+  --chart-4: #ff8a7d;
+  --chart-5: #ffc2b3;
+  --record: #ff8a7d;
+  --sidebar: #1a1934;
+  --sidebar-foreground: #e4e3f7;
+  --sidebar-primary: #8b84ff;
+  --sidebar-primary-foreground: #120f3d;
+  --sidebar-accent: #201f3d;
+  --sidebar-accent-foreground: #dcdaf7;
+  --sidebar-border: #2e2c55;
+  --sidebar-ring: #8b84ff;
+  --logo: #ff8a7d;
+  --bg-from: #07061a;
+  --bg-to: #17163a;
+}

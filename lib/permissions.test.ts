@@ -44,3 +44,10 @@ test("bordero is admin-only for now", () => {
     assert.equal(permissionsForRoles([role]).has("bordero:manage"), false);
   }
 });
+
+test("palette switcher is admin-only for now", () => {
+  assert.equal(permissionsForRoles(["admin"]).has("appearance:palettes"), true);
+  for (const role of ["merch_seller", "merch_manager", "project_manager"]) {
+    assert.equal(permissionsForRoles([role]).has("appearance:palettes"), false);
+  }
+});

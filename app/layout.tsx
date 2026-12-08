@@ -8,6 +8,7 @@ import { Suspense } from "react";
 import { Header } from "@/components/Header";
 import { AppLoading } from "@/components/AppLoading";
 import { Footer } from "@/components/Footer";
+import { paletteInitScript } from "@/components/PaletteSwitcher";
 
 const geist = Geist({subsets:['latin'],variable:'--font-sans'});
 const modak = Modak({ weight: '400', subsets: ['latin'], variable: '--font-modak' });
@@ -29,6 +30,9 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className={cn("font-sans", geist.variable, modak.variable)} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: paletteInitScript }} />
+      </head>
       <body className={`${outfit.className} antialiased`}>
         <ThemeProvider
           attribute="class"

@@ -203,10 +203,16 @@ export function groupPerformances(
 const orBlank = (text: string, blank: string) => text.trim() || blank;
 const fold = (text: string) => text.trim().toLocaleLowerCase("pt-BR");
 
+/* Group keys, shared with the analysis cuts so a cut matches its group exactly */
+export const eventKey = (p: BorderoPerformance) => `${p.showId}|${fold(p.event)}`;
+export const kindKey = (p: BorderoPerformance) => fold(p.kind);
+export const cityKey = (p: BorderoPerformance) => fold(p.city);
+export const venueKey = (p: BorderoPerformance) => `${fold(p.city)}|${fold(p.venue)}`;
+
 export function groupByEvent(performances: BorderoPerformance[]): Group[] {
   return groupPerformances(
     performances,
-    (p) => `${p.showId}|${fold(p.event)}`,
+    eventKey,
     (p) => ({ label: orBlank(p.event, "Sem evento"), sublabel: p.showName })
   );
 }
@@ -220,17 +226,17 @@ export function groupByYear(performances: BorderoPerformance[]): Group[] {
 }
 
 export function groupByKind(performances: BorderoPerformance[]): Group[] {
-  return groupPerformances(performances, (p) => fold(p.kind), (p) => ({ label: orBlank(p.kind, "Sem tipo") }));
+  return groupPerformances(performances, kindKey, (p) => ({ label: orBlank(p.kind, "Sem tipo") }));
 }
 
 export function groupByCity(performances: BorderoPerformance[]): Group[] {
-  return groupPerformances(performances, (p) => fold(p.city), (p) => ({ label: orBlank(p.city, "Sem cidade") }));
+  return groupPerformances(performances, cityKey, (p) => ({ label: orBlank(p.city, "Sem cidade") }));
 }
 
 export function groupByVenue(performances: BorderoPerformance[]): Group[] {
   return groupPerformances(
     performances,
-    (p) => `${fold(p.city)}|${fold(p.venue)}`,
+    venueKey,
     (p) => ({ label: orBlank(p.venue, "Sem local"), sublabel: p.city.trim() || undefined })
   );
 }

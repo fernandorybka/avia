@@ -40,7 +40,11 @@ export function TemplateCard({ template, allAvailableTags, onDelete }: TemplateC
   const handleDelete = async () => {
     setIsDeleting(true);
     try {
-      await deleteTemplateAction(template.id);
+      const result = await deleteTemplateAction(template.id);
+      if (!result.ok) {
+        toast.error(result.error);
+        return;
+      }
       toast.success("Modelo removido com sucesso.");
       if (onDelete) {
         onDelete(template.id);

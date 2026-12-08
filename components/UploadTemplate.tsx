@@ -119,21 +119,15 @@ export function UploadTemplate({ allAvailableTags }: UploadTemplateProps) {
             // Add tags to formData
             selectedTags.forEach(tag => formData.append("tags", tag));
 
-            try {
-              setFileError(null);
-              await uploadTemplateAction(formData);
-              toast.success("Modelo enviado com sucesso!");
-            } catch (error: unknown) {
-              // Re-throw NEXT_REDIRECT errors so Next.js can handle the redirect
-              if (error instanceof Error && error.message.includes("NEXT_REDIRECT")) {
-                throw error;
-              }
-              const message = error instanceof Error
-                ? error.message
-                : "Ops, deu um soluço no envio. Tente novamente em instantes.";
-              setFileError(message);
-              toast.error(message);
-              console.error(error);
+            setFileError(null);
+            // On success the action redirects to the new template; it only returns on failure
+            const result = await uploadTemplateAction(formData).catch(() => ({
+              ok: false as const,
+              error: "Ops, deu um soluço no envio. Tente novamente em instantes.",
+            }));
+            if (!result.ok) {
+              setFileError(result.error);
+              toast.error(result.error);
             }
           }} 
           className="space-y-6 pt-4"

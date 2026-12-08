@@ -32,17 +32,17 @@ export function AdminRenameTemplateDialog({
 
   const handleSubmit = async (formData: FormData) => {
     setIsPending(true);
-    try {
-      await renamePreparedTemplateAction(formData);
-      setIsOpen(false);
-    } catch (e) {
-      if (e instanceof Error && e.message.includes("NEXT_REDIRECT")) {
-        throw e;
-      }
-      toast.error(e instanceof Error ? e.message : "Erro ao renomear modelo.");
-    } finally {
-      setIsPending(false);
+    // On success the action redirects (the page shows the confirmation); it only returns on failure
+    const result = await renamePreparedTemplateAction(formData).catch(() => ({
+      ok: false as const,
+      error: "Erro ao renomear modelo.",
+    }));
+    setIsPending(false);
+    if (!result.ok) {
+      toast.error(result.error);
+      return;
     }
+    setIsOpen(false);
   };
 
   return (

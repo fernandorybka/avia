@@ -52,15 +52,18 @@ export function TagColorsProvider({
       return next;
     });
 
-    setTagColor(tag, color).catch(() => {
-      toast.error("Erro ao mudar a cor da etiqueta.");
-      setColors((current) => {
-        const next = { ...current };
-        if (previous) next[tag] = previous;
-        else delete next[tag];
-        return next;
+    setTagColor(tag, color)
+      .catch(() => null)
+      .then((result) => {
+        if (result?.ok) return;
+        toast.error(result?.error ?? "Erro ao mudar a cor da etiqueta.");
+        setColors((current) => {
+          const next = { ...current };
+          if (previous) next[tag] = previous;
+          else delete next[tag];
+          return next;
+        });
       });
-    });
   }, []);
 
   const value = React.useMemo(() => ({ colors, changeColor }), [colors, changeColor]);

@@ -21,10 +21,12 @@ import {
   getPreparedTemplateCategoriesWithUsage,
   getPreparedTemplateCategoryPaths,
 } from "@/services/prepared-template-services";
+import { preparedTemplateFormErrorMessage } from "@/lib/prepared-template-form-errors";
 
 type Props = {
   searchParams: Promise<{
     status?: "created" | "renamed" | "merged" | "deleted";
+    error?: string;
   }>;
 };
 
@@ -36,7 +38,8 @@ export default async function AdminPreparedTemplateCategoriesPage({ searchParams
     notFound();
   }
 
-  const { status } = await searchParams;
+  const { status, error } = await searchParams;
+  const errorMessage = preparedTemplateFormErrorMessage(error);
   const [categories, categoryPathList] = await Promise.all([
     getPreparedTemplateCategoriesWithUsage(),
     getPreparedTemplateCategoryPaths(),
@@ -59,6 +62,12 @@ export default async function AdminPreparedTemplateCategoriesPage({ searchParams
               </p>
             </div>
           </div>
+
+          {errorMessage && (
+            <div role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+              {errorMessage}
+            </div>
+          )}
 
           {status === "created" && (
             <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-700 dark:text-emerald-300">

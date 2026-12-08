@@ -5,52 +5,71 @@ import { templates, tagColors } from "@/db/schema";
 import { revalidatePath, updateTag } from "next/cache";
 import { eq, and } from "drizzle-orm";
 import { auth } from "@clerk/nextjs/server";
+import { UserFacingError, type ActionResult } from "@/lib/action-result";
 import { sanitizeTags } from "@/lib/sanitize";
 import { isValidTagColor } from "@/lib/tag-colors";
+import { runAction } from "@/services/action-runner";
 
-export async function updateTemplateTags(templateId: string, tags: string[]) {
+const MAX_TAGS_PER_TEMPLATE = 50;
+
+async function requireUserId(): Promise<string> {
   const { userId } = await auth();
-  if (!userId) throw new Error("Unauthorized");
+  if (!userId) throw new UserFacingError("Sua sessão expirou. Entre de novo.");
+  return userId;
+}
 
-  // Sanitize: remove control chars, strip empty, deduplicate, limit each tag to 100 chars
-  const cleanTags = sanitizeTags(tags);
+export async function updateTemplateTags(templateId: string, tags: string[]): Promise<ActionResult> {
+  return runAction("tags", "updateTemplateTags", async () => {
+    const userId = await requireUserId();
+    if (typeof templateId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(templateId)) {
+      throw new UserFacingError("Modelo não encontrado.");
+    }
+    if (!Array.isArray(tags)) throw new UserFacingError("Etiquetas inválidas.");
 
-  await db.update(templates)
-    .set({ tags: cleanTags })
-    .where(and(
-      eq(templates.id, templateId),
-      eq(templates.userId, userId)
-    ));
+    // Sanitize: remove control chars, strip empty, deduplicate, limit each tag to 100 chars
+    const cleanTags = sanitizeTags(tags.filter((tag): tag is string => typeof tag === "string"));
+    if (cleanTags.length > MAX_TAGS_PER_TEMPLATE) {
+      throw new UserFacingError(`Um modelo pode ter no máximo ${MAX_TAGS_PER_TEMPLATE} etiquetas.`);
+    }
 
-  updateTag(`templates-${userId}`);
-  revalidatePath("/");
-  return { success: true };
+    await db.update(templates)
+      .set({ tags: cleanTags })
+      .where(and(
+        eq(templates.id, templateId),
+        eq(templates.userId, userId)
+      ));
+
+    updateTag(`templates-${userId}`);
+    revalidatePath("/");
+    return null;
+  });
 }
 
 /** Sets the color of a tag for every template of the user; null removes it. */
-export async function setTagColor(tag: string, color: string | null) {
-  const { userId } = await auth();
-  if (!userId) throw new Error("Unauthorized");
+export async function setTagColor(tag: string, color: string | null): Promise<ActionResult> {
+  return runAction("tags", "setTagColor", async () => {
+    const userId = await requireUserId();
 
-  const [cleanTag] = sanitizeTags([tag]);
-  if (!cleanTag) throw new Error("Etiqueta inválida.");
+    const [cleanTag] = sanitizeTags(typeof tag === "string" ? [tag] : []);
+    if (!cleanTag) throw new UserFacingError("Etiqueta inválida.");
 
-  if (color === null) {
-    await db.delete(tagColors).where(and(
-      eq(tagColors.userId, userId),
-      eq(tagColors.tag, cleanTag)
-    ));
-  } else {
-    if (!isValidTagColor(color)) throw new Error("Cor inválida.");
+    if (color === null) {
+      await db.delete(tagColors).where(and(
+        eq(tagColors.userId, userId),
+        eq(tagColors.tag, cleanTag)
+      ));
+    } else {
+      if (!isValidTagColor(color)) throw new UserFacingError("Cor inválida.");
 
-    await db.insert(tagColors)
-      .values({ userId, tag: cleanTag, color })
-      .onConflictDoUpdate({
-        target: [tagColors.userId, tagColors.tag],
-        set: { color }
-      });
-  }
+      await db.insert(tagColors)
+        .values({ userId, tag: cleanTag, color })
+        .onConflictDoUpdate({
+          target: [tagColors.userId, tagColors.tag],
+          set: { color }
+        });
+    }
 
-  updateTag(`templates-${userId}`);
-  return { success: true };
+    updateTag(`templates-${userId}`);
+    return null;
+  });
 }

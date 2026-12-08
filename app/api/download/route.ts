@@ -15,10 +15,17 @@ type DownloadParams = {
   liveValues?: Record<string, string>;
 };
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 async function buildDownloadResponse({ templateId, generationId, liveValues }: DownloadParams) {
   const { userId } = await auth();
   if (!userId) {
     return new Response("Unauthorized", { status: 401 });
+  }
+
+  // A non-UUID would make Postgres throw (500); answer like any id that isn't the person's
+  if (!UUID.test(templateId) || !UUID.test(generationId)) {
+    return new Response("Template or Generation not found", { status: 404 });
   }
 
   const [[template], [generation], values] = await Promise.all([

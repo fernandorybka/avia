@@ -6,14 +6,12 @@ import { useTheme } from "next-themes";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 
+const subscribeNothing = () => () => {};
+
 export function ThemeToggle() {
   const { setTheme, resolvedTheme } = useTheme();
-  const [mounted, setMounted] = React.useState(false);
-
-  // Avoid hydration mismatch by only rendering after mounting
-  React.useEffect(() => {
-    setMounted(true);
-  }, []);
+  // Avoid hydration mismatch: false on the server and during hydration, true afterwards
+  const mounted = React.useSyncExternalStore(subscribeNothing, () => true, () => false);
 
   if (!mounted) {
     return (

@@ -1,5 +1,6 @@
 "use server";
 
+import { randomUUID } from "node:crypto";
 import { db } from "@/db";
 import { 
   templates, 
@@ -109,34 +110,34 @@ export async function uploadTemplateAction(formData: FormData) {
   }
 
   try {
-    const [template] = await db.insert(templates).values({
+    // Ids generated here so the template and its placeholders go in one batch (one transaction):
+    // either both rows exist or neither does, and the R2 cleanup below never orphans a row.
+    const templateId = randomUUID();
+    const templateInsert = db.insert(templates).values({
+      id: templateId,
       name,
       slug,
       userId,
       content: text,
       tags,
       storageUrl: makeR2Pointer(r2Key),
-    }).returning();
+    });
 
     if (placeholders.length > 0) {
-      await db.insert(templatePlaceholders).values(
-        placeholders.map(p => ({
-          templateId: template.id,
-          placeholder: p.placeholder,
-          fieldKey: p.fieldKey
-        }))
-      );
+      await db.batch([
+        templateInsert,
+        db.insert(templatePlaceholders).values(
+          placeholders.map(p => ({
+            templateId,
+            placeholder: p.placeholder,
+            fieldKey: p.fieldKey
+          }))
+        ),
+      ]);
+    } else {
+      await templateInsert;
     }
-
-    updateTag(`templates-${userId}`);
-    revalidatePath("/modelos");
-    revalidatePath("/cadastros");
-    redirect(`/modelo/${template.slug}`);
   } catch (error) {
-    if (error instanceof Error && error.message.includes("NEXT_REDIRECT")) {
-      throw error;
-    }
-
     if (r2Key) {
       try {
         await deleteTemplateFromR2(r2Key);
@@ -150,6 +151,12 @@ export async function uploadTemplateAction(formData: FormData) {
       "Não foi possível finalizar o upload do modelo. O arquivo foi descartado para evitar inconsistências."
     );
   }
+
+  // Outside the try: redirect() works by throwing, and must never trigger the cleanup above
+  updateTag(`templates-${userId}`);
+  revalidatePath("/modelos");
+  revalidatePath("/cadastros");
+  redirect(`/modelo/${slug}`);
 }
 
 
@@ -221,7 +228,7 @@ export async function createGenerationAction(
 
   updateTag(`cadastros-${userId}`);
   revalidatePath("/cadastros");
-  revalidatePath(`/modelo/${templateId}`);
+  revalidatePath("/modelo/[slug]", "page");
 
   return { success: true, generationId: generation.id };
 }
@@ -330,16 +337,17 @@ export async function deleteTemplateAction(templateId: string) {
     throw new Error("Template sem referencia de armazenamento no R2.");
   }
 
+  // Row first: a file left in R2 is harmless, a row pointing at a deleted file is not
+  await db.delete(templates).where(and(
+    eq(templates.id, templateId),
+    eq(templates.userId, userId)
+  ));
+
   try {
     await deleteTemplateFromR2(getR2KeyFromPointer(template.storageUrl));
   } catch (error) {
     console.error("Erro ao remover arquivo do R2:", error);
   }
-
-  await db.delete(templates).where(and(
-    eq(templates.id, templateId),
-    eq(templates.userId, userId)
-  ));
 
   updateTag(`templates-${userId}`);
   revalidatePath("/modelos");

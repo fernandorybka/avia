@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/db";
 import { borderoPerformances, borderoShows } from "@/db/schema";
 import { can } from "@/lib/authz";
+import { redactedError } from "@/lib/sentry-scrub";
 import {
   parseBorderoPaste,
   performanceIdentity,
@@ -32,8 +33,9 @@ async function runBorderoAction<T>(name: string, action: () => Promise<T>): Prom
     if (error instanceof BorderoError) {
       return { ok: false, error: error.message };
     }
-    Sentry.captureException(error, { tags: { action: `bordero.${name}` } });
-    console.error(`[bordero] ${name} failed`, error);
+    const report = redactedError("bordero", name, error);
+    Sentry.captureException(report, { tags: { action: `bordero.${name}`, module: "bordero" } });
+    console.error(report.message);
     return { ok: false, error: "Não foi possível salvar. Tente de novo." };
   }
 }
@@ -181,9 +183,13 @@ export async function importBorderoAction(text: string): Promise<ActionResult<{ 
         return toRow(row, showId);
       });
 
+    // One batch = one transaction: a failure in any chunk writes nothing, so pasting again is safe
+    const inserts = [];
     for (let start = 0; start < toInsert.length; start += INSERT_CHUNK) {
-      await db.insert(borderoPerformances).values(toInsert.slice(start, start + INSERT_CHUNK));
+      inserts.push(db.insert(borderoPerformances).values(toInsert.slice(start, start + INSERT_CHUNK)));
     }
+    const [first, ...rest] = inserts;
+    if (first) await db.batch([first, ...rest]);
 
     return { imported: toInsert.length, skipped: parsed.rows.length - toInsert.length };
   });

@@ -35,9 +35,12 @@ export function TagColorsProvider({
 }) {
   const [colors, setColors] = React.useState(initialColors);
 
-  React.useEffect(() => {
+  // New colors from the server replace local ones (adjusted during render, not in an effect)
+  const [syncedColors, setSyncedColors] = React.useState(initialColors);
+  if (syncedColors !== initialColors) {
+    setSyncedColors(initialColors);
     setColors(initialColors);
-  }, [initialColors]);
+  }
 
   const changeColor = React.useCallback((tag: string, color: string | null) => {
     let previous: string | undefined;

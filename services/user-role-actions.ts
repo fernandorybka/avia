@@ -7,6 +7,7 @@ import { db } from "@/db";
 import { userRoles } from "@/db/schema";
 import { AccessDeniedError, getCurrentUserVerifiedEmails, requirePermission } from "@/lib/authz";
 import { isRole, normalizeEmail } from "@/lib/permissions";
+import { redactedError } from "@/lib/sentry-scrub";
 
 type ActionResult = { ok: true } | { ok: false; error: string };
 
@@ -22,8 +23,9 @@ async function runUserRoleAction(name: string, action: () => Promise<void>): Pro
     if (error instanceof UserRoleError || error instanceof AccessDeniedError) {
       return { ok: false, error: error.message };
     }
-    Sentry.captureException(error, { tags: { action: name, module: "user-roles" } });
-    console.error(`[user-roles] ${name} failed`, error);
+    const report = redactedError("user-roles", name, error);
+    Sentry.captureException(report, { tags: { action: name, module: "user-roles" } });
+    console.error(report.message);
     return { ok: false, error: "Não foi possível salvar. Tente de novo." };
   }
 }

@@ -71,9 +71,12 @@ export function TemplateForm({ templateId, templateName, placeholders: initialPl
   });
 
   // Picking a cadastro brings its level along; a blank form starts without one
-  useEffect(() => {
+  // (adjusted during render, not in an effect)
+  const [syncedProfile, setSyncedProfile] = useState({ selectedProfile, pastGenerations });
+  if (syncedProfile.selectedProfile !== selectedProfile || syncedProfile.pastGenerations !== pastGenerations) {
+    setSyncedProfile({ selectedProfile, pastGenerations });
     setGroupName(pastGenerations.find(g => g.id === selectedProfile)?.groupName ?? null);
-  }, [selectedProfile, pastGenerations]);
+  }
 
   useEffect(() => {
     let active = true;

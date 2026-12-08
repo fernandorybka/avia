@@ -42,6 +42,17 @@ type BatchSuggestionItem = {
 
 const KEEP_BLANK_SLOT_TOKEN = "__KEEP_BLANK__";
 
+/** Called after the row is gone: a file left behind in R2 is harmless, a row pointing at a deleted file is not. */
+async function deleteR2Quietly(storageUrls: string[]) {
+  for (const storageUrl of storageUrls) {
+    try {
+      await deleteTemplateFromR2(getR2KeyFromPointer(storageUrl));
+    } catch (error) {
+      console.error("Erro ao remover arquivo do R2:", error);
+    }
+  }
+}
+
 function validateDocxFile(file: File) {
   if (!file || !(file.name || "").toLowerCase().endsWith(".docx")) {
     throw new Error("Formato não suportado. Envie apenas arquivos .docx.");
@@ -563,13 +574,8 @@ export async function deletePreparedTemplateAction(formData: FormData) {
     throw new Error("Modelo não encontrado.");
   }
 
-  try {
-    await deleteTemplateFromR2(getR2KeyFromPointer(template.storageUrl));
-  } catch (error) {
-    console.error("Erro ao remover arquivo do R2:", error);
-  }
-
   await db.delete(preparedTemplates).where(eq(preparedTemplates.id, id));
+  await deleteR2Quietly([template.storageUrl]);
 
   updateTag("prepared-templates-public");
   revalidatePath("/modelos-prontos");
@@ -648,15 +654,8 @@ export async function applyPreparedTemplateBulkAction(formData: FormData) {
       .from(preparedTemplates)
       .where(inArray(preparedTemplates.id, ids));
 
-    for (const template of templates) {
-      try {
-        await deleteTemplateFromR2(getR2KeyFromPointer(template.storageUrl));
-      } catch (error) {
-        console.error("Erro ao remover arquivo do R2 em lote:", error);
-      }
-    }
-
     await db.delete(preparedTemplates).where(inArray(preparedTemplates.id, ids));
+    await deleteR2Quietly(templates.map((template) => template.storageUrl));
 
     updateTag("prepared-templates-public");
     revalidatePath("/modelos-prontos");
@@ -718,13 +717,8 @@ export async function deletePreparedTemplateInlineAction(templateId: string) {
     throw new Error("Modelo não encontrado.");
   }
 
-  try {
-    await deleteTemplateFromR2(getR2KeyFromPointer(template.storageUrl));
-  } catch (error) {
-    console.error("Erro ao remover arquivo do R2:", error);
-  }
-
   await db.delete(preparedTemplates).where(eq(preparedTemplates.id, id));
+  await deleteR2Quietly([template.storageUrl]);
 
   updateTag("prepared-templates-public");
   revalidatePath("/modelos-prontos");
@@ -835,14 +829,14 @@ export async function renamePreparedTemplateCategoryAction(formData: FormData) {
     .limit(1);
 
   if (targetCategory && targetCategory.id !== categoryId) {
-    await db.transaction(async (tx) => {
-      await tx
+    // neon-http has no interactive transactions; a batch runs as one transaction
+    await db.batch([
+      db
         .update(preparedTemplates)
         .set({ categoryId: targetCategory.id })
-        .where(eq(preparedTemplates.categoryId, categoryId));
-
-      await tx.delete(preparedTemplateCategories).where(eq(preparedTemplateCategories.id, categoryId));
-    });
+        .where(eq(preparedTemplates.categoryId, categoryId)),
+      db.delete(preparedTemplateCategories).where(eq(preparedTemplateCategories.id, categoryId)),
+    ]);
 
     updateTag("prepared-templates-public");
     revalidatePath("/modelos-prontos");

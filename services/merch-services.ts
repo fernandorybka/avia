@@ -1,9 +1,18 @@
+import "server-only";
+
 import { asc, desc, sql } from "drizzle-orm";
 import { db } from "@/db";
+import { requirePermission } from "@/lib/authz";
 import { merchProducts, merchSales, merchVariants } from "@/db/schema";
 import { MERCH_TIMEZONE, sortVariants, type MerchProduct, type MerchSale, type MerchToday } from "@/lib/merch";
 
+/*
+ * Every read checks merch:sell itself: the /merch layout is not a security boundary
+ * (a page segment can be rendered without its layout), so the check lives next to the data.
+ */
+
 export async function getMerchProducts(): Promise<MerchProduct[]> {
+  await requirePermission("merch:sell");
   const [products, variants] = await Promise.all([
     db.select().from(merchProducts).orderBy(asc(merchProducts.createdAt)),
     db.select().from(merchVariants).orderBy(asc(merchVariants.createdAt)),
@@ -23,6 +32,7 @@ export async function getMerchProducts(): Promise<MerchProduct[]> {
 }
 
 export async function getMerchToday(): Promise<MerchToday> {
+  await requirePermission("merch:sell");
   const sameDay = sql`(${merchSales.createdAt} at time zone ${MERCH_TIMEZONE})::date = (now() at time zone ${MERCH_TIMEZONE})::date`;
   const [row] = await db
     .select({
@@ -36,6 +46,7 @@ export async function getMerchToday(): Promise<MerchToday> {
 }
 
 export async function getMerchSales(): Promise<MerchSale[]> {
+  await requirePermission("merch:sell");
   const rows = await db.select().from(merchSales).orderBy(desc(merchSales.createdAt));
   return rows.map((sale) => ({
     id: sale.id,

@@ -27,18 +27,13 @@ import {
 } from "@/lib/bordero";
 import { matchesSearch } from "@/lib/search";
 import { cn } from "@/lib/utils";
+import { downloadText } from "@/lib/download";
 import { useStoredFlag } from "@/lib/use-stored-flag";
 import { deletePerformanceAction, deleteShowAction, renameShowAction } from "@/services/bordero-actions";
 import { PerformanceDialog, templateFrom, type BorderoSuggestions } from "./PerformanceDialog";
 
 function download(content: string, type: string, extension: "csv" | "md") {
-  const blob = new Blob([content], { type: `${type};charset=utf-8` });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = `bordero-${new Date().toISOString().slice(0, 10)}.${extension}`;
-  link.click();
-  URL.revokeObjectURL(url);
+  downloadText(content, type, `bordero-${new Date().toISOString().slice(0, 10)}.${extension}`);
 }
 
 // BOM so Excel detects UTF-8 accents

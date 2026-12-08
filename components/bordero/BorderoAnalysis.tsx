@@ -1,47 +1,96 @@
 "use client";
 
-import { useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
-  formatAudience,
-  formatDateBR,
-  groupByCity,
-  groupByEvent,
-  groupByKind,
-  groupByShow,
-  groupByVenue,
-  totalsOf,
-  type BorderoPerformance,
-  type BorderoShow,
-  type Group,
-} from "@/lib/bordero";
+  CUT_KEYS,
+  CUT_LABELS,
+  DIMENSIONS,
+  DIMENSION_KEYS,
+  analysisStateToQuery,
+  applyCuts,
+  defaultSort,
+  parseAnalysisState,
+  toggleCut,
+  withShow,
+  type AnalysisState,
+  type CutKey,
+} from "@/lib/bordero-analysis";
+import { formatAudience, performancesToMarkdown, totalsOf, type BorderoPerformance, type BorderoShow } from "@/lib/bordero";
+import { downloadText } from "@/lib/download";
 import { formatPrice } from "@/lib/money";
-import { cn } from "@/lib/utils";
 import { ShowFilter } from "./ShowFilter";
+import { Breakdown } from "./analysis/Breakdown";
+import { CutBar } from "./analysis/CutBar";
 import { TimeChart } from "./analysis/TimeChart";
 
 function compactPrice(value: number): string {
   return value.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
 }
 
+// The whole screen state (show, cuts, tab, sort) lives in the URL, so a view can be reloaded or bookmarked
 export function BorderoAnalysis({ shows, performances }: { shows: BorderoShow[]; performances: BorderoPerformance[] }) {
-  const [showId, setShowId] = useState<string | null>(null);
-  const visible = showId ? performances.filter((p) => p.showId === showId) : performances;
-  const totals = totalsOf(visible);
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const state = parseAnalysisState(new URLSearchParams(searchParams));
+  const { showId, cuts, tab, sort } = state;
 
   if (performances.length === 0) {
     return <p className="py-12 text-center text-sm text-muted-foreground">Ainda não há apresentações para analisar.</p>;
   }
 
-  const byCount = (a: Group, b: Group) => b.count - a.count || b.audience - a.audience;
+  const update = (next: AnalysisState) => {
+    const query = analysisStateToQuery(next);
+    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+  };
+
+  const ofShow = applyCuts(performances, showId, {});
+  const visible = applyCuts(performances, showId, cuts);
+  const forChart = applyCuts(performances, showId, cuts, "year");
+  const totals = totalsOf(visible);
   const firstYear = totals.firstDate?.slice(0, 4);
   const lastYear = totals.lastDate?.slice(0, 4);
 
+  // Chip text: the group's label as the table shows it; a value that matches nothing (stale URL) shows as is
+  const labels: Partial<Record<CutKey, string>> = { year: cuts.year };
+  for (const key of CUT_KEYS) {
+    const value = cuts[key];
+    if (key === "year" || value === undefined) continue;
+    labels[key] = DIMENSIONS[key].group(ofShow).find((group) => group.key === value)?.label;
+  }
+
+  const tabs = DIMENSION_KEYS.filter((key) => !(showId && key === "show"));
+  const showName = shows.find((show) => show.id === showId)?.name;
+
+  const exportCut = () => {
+    const parts = [
+      showName && `Espetáculo: ${showName}`,
+      ...CUT_KEYS.filter((key) => cuts[key] !== undefined).map((key) => `${CUT_LABELS[key]}: ${labels[key] ?? cuts[key]}`),
+    ].filter(Boolean);
+    const today = new Date();
+    const subtitle = `Gerado em ${today.toLocaleDateString("pt-BR")}. ${parts.length ? `Recorte: ${parts.join(" · ")}` : "Todas as apresentações"}.`;
+    const markdown = performancesToMarkdown(visible, { values: true, byYear: true, title: "Borderô · Análise", subtitle });
+    downloadText(markdown, "text/markdown", `bordero-analise-${today.toISOString().slice(0, 10)}.md`);
+  };
+
   return (
     <div className="space-y-8">
-      <ShowFilter shows={shows} value={showId} onChange={setShowId} />
+      <ShowFilter shows={shows} value={showId} onChange={(id) => update(withShow(state, id))} />
+      {/* A direct child of the page column, so it stays stuck while the whole analysis scrolls */}
+      <CutBar
+        cuts={cuts}
+        labels={labels}
+        onRemove={(key) => update({ ...state, cuts: toggleCut(cuts, key, cuts[key]!) })}
+        onClear={() => update({ ...state, cuts: {} })}
+        onExport={exportCut}
+      />
 
       <section aria-label="Indicadores" className="grid grid-cols-2 gap-3 md:grid-cols-3">
-        <StatTile label="Apresentações" value={String(totals.count)} note={firstYear === lastYear ? firstYear : `${firstYear}–${lastYear}`} />
+        <StatTile
+          label="Apresentações"
+          value={String(totals.count)}
+          note={!firstYear ? undefined : firstYear === lastYear ? firstYear : `${firstYear}–${lastYear}`}
+        />
         <StatTile label="Público" value={formatAudience(totals.audience)} note={`média de ${formatAudience(totals.avgAudience)} por apresentação`} />
         <StatTile label="Bilheteria" value={compactPrice(totals.boxOffice)} note={`${formatPrice(totals.perSpectator)} por espectador`} />
         <StatTile label="Cachês" value={compactPrice(totals.fees)} />
@@ -49,25 +98,23 @@ export function BorderoAnalysis({ shows, performances }: { shows: BorderoShow[];
         <StatTile label="Resultado" value={compactPrice(totals.result)} note={`média de ${formatPrice(totals.avgResult)} por apresentação`} />
       </section>
 
-      <TimeChart performances={visible} selectedYear={null} onSelectYear={() => {}} />
-
-      <GroupTable
-        title="Por temporada / evento"
-        description="O que era a aba Totais da planilha."
-        groups={groupByEvent(visible)}
-        firstColumn="Evento"
-        showSublabel={!showId}
-        detailed
+      <TimeChart
+        performances={forChart}
+        selectedYear={cuts.year ?? null}
+        onSelectYear={(year) => update({ ...state, cuts: toggleCut(cuts, "year", year) })}
       />
 
-      {!showId && <GroupTable title="Por espetáculo" groups={groupByShow(visible).sort(byCount)} firstColumn="Espetáculo" detailed />}
-
-      <div className="grid gap-8 lg:grid-cols-2">
-        <GroupTable title="Por tipo" groups={groupByKind(visible).sort(byCount)} firstColumn="Tipo" />
-        <GroupTable title="Por cidade" groups={groupByCity(visible).sort(byCount)} firstColumn="Cidade" />
-      </div>
-
-      <GroupTable title="Por local" groups={groupByVenue(visible).sort(byCount)} firstColumn="Local" showSublabel />
+      <Breakdown
+        performances={visible}
+        tabs={tabs}
+        tab={tab}
+        sort={sort}
+        selectedKey={tab === "show" ? showId : (cuts[tab] ?? null)}
+        onTabChange={(next) => update({ ...state, tab: next, sort: defaultSort(next) })}
+        onSortChange={(next) => update({ ...state, sort: next })}
+        onSelect={(key) => update(tab === "show" ? withShow(state, key) : { ...state, cuts: toggleCut(cuts, tab, key) })}
+        onClearCuts={() => update({ ...state, cuts: {} })}
+      />
     </div>
   );
 }
@@ -79,72 +126,5 @@ function StatTile({ label, value, note }: { label: string; value: string; note?:
       <p className="mt-1 text-2xl font-bold tabular-nums tracking-tight text-foreground">{value}</p>
       {note && <p className="mt-0.5 text-xs text-muted-foreground">{note}</p>}
     </div>
-  );
-}
-
-function GroupTable({
-  title,
-  description,
-  groups,
-  firstColumn,
-  showSublabel = false,
-  detailed = false,
-}: {
-  title: string;
-  description?: string;
-  groups: Group[];
-  firstColumn: string;
-  showSublabel?: boolean;
-  detailed?: boolean;
-}) {
-  const th = "px-3 py-2 text-right font-medium whitespace-nowrap";
-  const td = "px-3 py-2 text-right tabular-nums whitespace-nowrap";
-
-  return (
-    <section className="space-y-2">
-      <div>
-        <h2 className="text-lg font-semibold text-foreground">{title}</h2>
-        {description && <p className="text-sm text-muted-foreground">{description}</p>}
-      </div>
-      <div className="overflow-x-auto rounded-2xl border bg-card shadow-sm">
-        <table className="w-full text-sm">
-          <thead className="border-b bg-muted/40 text-xs text-muted-foreground">
-            <tr>
-              <th scope="col" className="px-3 py-2 text-left font-medium">{firstColumn}</th>
-              {detailed && <th scope="col" className={th}>Início</th>}
-              <th scope="col" className={th}>Apres.</th>
-              <th scope="col" className={th}>Público</th>
-              <th scope="col" className={th}>Média</th>
-              {detailed && <th scope="col" className={th}>Bilheteria</th>}
-              {detailed && <th scope="col" className={th}>Cachê</th>}
-              <th scope="col" className={th}>Resultado</th>
-              {detailed && <th scope="col" className={th}>Por apres.</th>}
-              {detailed && <th scope="col" className={th}>R$/espect.</th>}
-            </tr>
-          </thead>
-          <tbody className="divide-y">
-            {groups.map((group) => (
-              <tr key={group.key} className="hover:bg-muted/30">
-                <th scope="row" className="max-w-72 px-3 py-2 text-left font-medium text-foreground">
-                  <span className="block truncate" title={group.label}>{group.label}</span>
-                  {showSublabel && group.sublabel && (
-                    <span className="block truncate text-xs font-normal text-muted-foreground">{group.sublabel}</span>
-                  )}
-                </th>
-                {detailed && <td className={cn(td, "text-muted-foreground")}>{group.firstDate ? formatDateBR(group.firstDate) : "—"}</td>}
-                <td className={td}>{group.count}</td>
-                <td className={td}>{formatAudience(group.audience)}</td>
-                <td className={cn(td, "text-muted-foreground")}>{formatAudience(group.avgAudience)}</td>
-                {detailed && <td className={td}>{formatPrice(group.boxOffice)}</td>}
-                {detailed && <td className={td}>{formatPrice(group.fees)}</td>}
-                <td className={cn(td, "font-medium text-foreground")}>{formatPrice(group.result)}</td>
-                {detailed && <td className={cn(td, "text-muted-foreground")}>{formatPrice(group.avgResult)}</td>}
-                {detailed && <td className={cn(td, "text-muted-foreground")}>{formatPrice(group.perSpectator)}</td>}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </section>
   );
 }

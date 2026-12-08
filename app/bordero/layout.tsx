@@ -8,7 +8,7 @@ import { BorderoNav, BorderoSkeleton } from "@/components/bordero/BorderoNav";
 // The heading renders at once; the access check, tabs and content stream inside Suspense
 export default function BorderoLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="min-h-screen pb-20 overflow-x-hidden print:min-h-0 print:pb-0">
+    <div className="min-h-screen pb-20 overflow-x-clip print:min-h-0 print:pb-0">
       <main className="container mx-auto px-4 pt-24 print:pt-0">
         <div className="max-w-7xl mx-auto space-y-5">
           <div className="flex items-center gap-3 print:hidden">

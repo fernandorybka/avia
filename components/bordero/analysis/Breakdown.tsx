@@ -123,7 +123,7 @@ export function Breakdown({
       </div>
 
       <div className="overflow-hidden rounded-2xl border bg-card shadow-sm">
-        <div role="tablist" aria-label="Detalhar por" className="flex gap-1 overflow-x-auto border-b px-2">
+        <div role="tablist" aria-label="Detalhar por" className="flex gap-1 overflow-x-auto overflow-y-hidden border-b px-2">
           {tabs.map((key) => (
             <button
               key={key}

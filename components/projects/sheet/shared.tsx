@@ -1,29 +1,77 @@
 "use client";
 
-import { useState } from "react";
+import { createContext, useCallback, useContext, useId, useMemo, useState } from "react";
 import { toast } from "sonner";
+import { ChevronDown } from "lucide-react";
+import { COLLAPSED_SECTIONS_COOKIE, serializeCollapsedSections, type SheetSectionKey } from "@/lib/project-sheet-sections";
 import { cn } from "@/lib/utils";
 
 export type SaveResult = { ok: boolean; error?: string };
 
+type CollapseContextValue = { collapsed: SheetSectionKey[]; toggle: (section: SheetSectionKey) => void };
+
+const CollapseContext = createContext<CollapseContextValue>({ collapsed: [], toggle: () => {} });
+
+/** Holds which blocks are closed and saves it in a cookie, read by the server on the next visit (no flash). */
+export function SheetCollapseProvider({ initial, children }: { initial: SheetSectionKey[]; children: React.ReactNode }) {
+  const [collapsed, setCollapsed] = useState(initial);
+
+  const toggle = useCallback((section: SheetSectionKey) => {
+    setCollapsed((current) => {
+      const next = current.includes(section) ? current.filter((key) => key !== section) : [...current, section];
+      document.cookie = `${COLLAPSED_SECTIONS_COOKIE}=${serializeCollapsedSections(next)}; path=/; max-age=31536000; samesite=lax`;
+      return next;
+    });
+  }, []);
+
+  const value = useMemo(() => ({ collapsed, toggle }), [collapsed, toggle]);
+  return <CollapseContext.Provider value={value}>{children}</CollapseContext.Provider>;
+}
+
 export function SheetSection({
+  section,
   title,
   description,
   children,
   className,
 }: {
+  section: SheetSectionKey;
   title: React.ReactNode;
   description?: string;
   children: React.ReactNode;
   className?: string;
 }) {
+  const { collapsed, toggle } = useContext(CollapseContext);
+  const open = !collapsed.includes(section);
+  const bodyId = useId();
+
   return (
-    <section className={cn("space-y-4 rounded-2xl border bg-card p-4 shadow-sm sm:p-5", className)}>
-      <div className="space-y-1">
-        <h2 className="text-base font-semibold text-foreground">{title}</h2>
-        {description && <p className="text-sm text-muted-foreground">{description}</p>}
+    <section className={cn("rounded-2xl border bg-card shadow-sm", className)}>
+      <h2>
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={bodyId}
+          onClick={() => toggle(section)}
+          className="group flex w-full items-start gap-2 rounded-2xl p-4 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50 sm:p-5"
+        >
+          <span className="min-w-0 flex-1 space-y-1">
+            <span className="block text-base font-semibold text-foreground">{title}</span>
+            {open && description && <span className="block text-sm font-normal text-muted-foreground">{description}</span>}
+          </span>
+          <ChevronDown
+            aria-hidden
+            className={cn(
+              "mt-0.5 size-5 shrink-0 text-muted-foreground transition-transform group-hover:text-foreground",
+              !open && "-rotate-90"
+            )}
+          />
+        </button>
+      </h2>
+      {/* Hidden, not unmounted: a half-filled form survives closing the block */}
+      <div id={bodyId} hidden={!open} className="space-y-4 px-4 pb-4 sm:px-5 sm:pb-5">
+        {children}
       </div>
-      {children}
     </section>
   );
 }

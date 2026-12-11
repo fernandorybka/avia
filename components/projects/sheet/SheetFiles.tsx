@@ -14,7 +14,20 @@ import { FIELD_INPUT, SheetSection, runWithToast } from "./shared";
 
 export function SheetFiles({ projectId, files }: { projectId: string; files: ProjectFileView[] }) {
   return (
-    <SheetSection title="Arquivos" description="Qualquer arquivo de até 2 MB: termo assinado, edital, comprovantes…">
+    <SheetSection
+      section="arquivos"
+      title={
+        <>
+          Arquivos
+          {files.length > 0 && (
+            <span className="ml-2 text-sm font-normal text-muted-foreground">
+              {files.length} {files.length === 1 ? "arquivo" : "arquivos"}
+            </span>
+          )}
+        </>
+      }
+      description="Qualquer arquivo de até 2 MB: termo assinado, edital, comprovantes…"
+    >
       {files.length > 0 && (
         <ul className="divide-y">
           {files.map((file) => (

@@ -33,7 +33,11 @@ export function SheetDetails({ projectId, data }: { projectId: string; data: Pro
   const save = (field: ProjectDetailField) => (value: string | null) => updateProjectDetailAction(projectId, field, value);
 
   return (
-    <SheetSection title="Dados" description="Tudo opcional: preencha o que ajudar a achar e acompanhar o projeto.">
+    <SheetSection
+      section="dados"
+      title="Dados"
+      description="Tudo opcional: preencha o que ajudar a achar e acompanhar o projeto."
+    >
       <TagInput
         initialTags={details.tags}
         allAvailableTags={data.tagSuggestions}

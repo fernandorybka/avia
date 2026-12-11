@@ -25,6 +25,7 @@ export function SheetDeadlines({ projectId, data }: { projectId: string; data: P
 
   return (
     <SheetSection
+      section="prazos"
       title="Prazos"
       description="Avisamos no projeto e na página inicial a partir de 30 dias antes de cada data."
     >

@@ -11,7 +11,20 @@ import { FIELD_INPUT, SheetSection, runWithToast } from "./shared";
 
 export function SheetLinks({ projectId, links }: { projectId: string; links: ProjectLinkView[] }) {
   return (
-    <SheetSection title="Links" description="Pasta no drive, formulário de inscrição, release, o que quiser ter à mão.">
+    <SheetSection
+      section="links"
+      title={
+        <>
+          Links
+          {links.length > 0 && (
+            <span className="ml-2 text-sm font-normal text-muted-foreground">
+              {links.length} {links.length === 1 ? "link" : "links"}
+            </span>
+          )}
+        </>
+      }
+      description="Pasta no drive, formulário de inscrição, release, o que quiser ter à mão."
+    >
       {links.length > 0 && (
         <ul className="divide-y">
           {links.map((link) => (

@@ -26,3 +26,10 @@ test("a single line is a single goal; only markers is nothing", () => {
   assert.deepEqual(splitGoals("-\n•\n   "), []);
   assert.deepEqual(splitGoals("[ ] Revisar contrato\n[x] Assinar"), ["Revisar contrato", "Assinar"]);
 });
+
+test("collapsed sections cookie keeps only known keys, in a fixed order", async () => {
+  const { parseCollapsedSections, serializeCollapsedSections } = await import("./project-sheet-sections");
+  assert.deepEqual(parseCollapsedSections("links.x.dados"), ["dados", "links"]);
+  assert.deepEqual(parseCollapsedSections(undefined), []);
+  assert.equal(serializeCollapsedSections(["links", "dados"]), "dados.links");
+});

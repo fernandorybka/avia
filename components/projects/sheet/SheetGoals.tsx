@@ -22,6 +22,7 @@ export function SheetGoals({ projectId, goals }: { projectId: string; goals: Goa
 
   return (
     <SheetSection
+      section="objetivos"
       title={
         <>
           Objetivos e metas

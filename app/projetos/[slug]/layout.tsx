@@ -3,14 +3,15 @@ import { notFound } from "next/navigation";
 import { ProjectHeader } from "@/components/projects/ProjectHeader";
 import { FavoriteButton } from "@/components/favorites/FavoriteButton";
 import { ProjectShellSkeleton } from "@/components/projects/ProjectSkeletons";
-import { requireOwnedProjectForRender } from "@/lib/project-guard";
+import { requireOwnedProjectBySlugForRender } from "@/lib/project-guard";
+import { isUuid } from "@/lib/slug";
 
 export default function ProjectLayout({
   children,
   params,
 }: {
   children: React.ReactNode;
-  params: Promise<{ id: string }>;
+  params: Promise<{ slug: string }>;
 }) {
   return (
     <Suspense fallback={<ProjectShellSkeleton />}>
@@ -19,9 +20,12 @@ export default function ProjectLayout({
   );
 }
 
-async function OwnedProjectShell({ children, params }: { children: React.ReactNode; params: Promise<{ id: string }> }) {
-  const { id } = await params;
-  const access = await requireOwnedProjectForRender(id).catch(() => null);
+async function OwnedProjectShell({ children, params }: { children: React.ReactNode; params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
+  // An old /projetos/<uuid> link: the page redirects it to the slug URL, keeping the tab
+  if (isUuid(slug)) return children;
+
+  const access = await requireOwnedProjectBySlugForRender(slug).catch(() => null);
   if (!access) {
     notFound();
   }
@@ -30,6 +34,7 @@ async function OwnedProjectShell({ children, params }: { children: React.ReactNo
     <>
       <ProjectHeader
         projectId={access.project.id}
+        slug={access.project.slug}
         name={access.project.name}
         actions={<FavoriteButton kind="project" targetId={access.project.id} />}
       />

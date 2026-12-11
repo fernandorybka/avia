@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useParams } from "next/navigation";
 import { Fragment, useState } from "react";
 import { ChevronDown, FileSpreadsheet, Plus, Rows3, Rows4 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -34,6 +35,7 @@ function ProgressBar({ item }: { item: BudgetItemView }) {
 }
 
 export function BudgetItemsView({ projectId, data }: { projectId: string; data: ProjectData }) {
+  const { slug } = useParams<{ slug: string }>();
   const [openItemId, setOpenItemId] = useState<string | null>(null);
   const [justCreatedId, setJustCreatedId] = useState<string | null>(null);
   // Bumped on each focus so an already-mounted card remounts, opens and scrolls into view again
@@ -83,7 +85,7 @@ export function BudgetItemsView({ projectId, data }: { projectId: string; data: 
         <FileSpreadsheet className="mx-auto size-8 text-muted-foreground" />
         <p className="text-muted-foreground">Suba a planilha de orçamento para criar as rubricas.</p>
         <Button asChild>
-          <Link href={`/projetos/${projectId}/orcamento`}>Importar orçamento</Link>
+          <Link href={`/projetos/${slug}/orcamento`}>Importar orçamento</Link>
         </Button>
       </div>
     );

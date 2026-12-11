@@ -10,8 +10,8 @@ import { cn } from "@/lib/utils";
 import { deleteProjectAction, renameProjectAction } from "@/services/project-actions";
 import { BackToProjectsLink } from "./ProjectsHeading";
 
-export function projectTabs(projectId: string) {
-  const base = `/projetos/${projectId}`;
+export function projectTabs(slug: string) {
+  const base = `/projetos/${slug}`;
   return [
     { href: base, label: "Linha do tempo", icon: GanttChart },
     { href: `${base}/rubricas`, label: "Rubricas", icon: ListTree },
@@ -21,12 +21,12 @@ export function projectTabs(projectId: string) {
 
 export const PROJECT_TABS_NAV = "-mx-1 !mt-8 flex gap-4 overflow-x-auto border-b border-border px-1 [scrollbar-width:none]";
 
-export function ProjectTabs({ projectId }: { projectId: string }) {
+export function ProjectTabs({ slug }: { slug: string }) {
   const pathname = usePathname();
 
   return (
     <nav className={PROJECT_TABS_NAV}>
-      {projectTabs(projectId).map((tab) => {
+      {projectTabs(slug).map((tab) => {
         const active = pathname === tab.href;
         const Icon = tab.icon;
         return (
@@ -65,15 +65,18 @@ export function ProjectIcon() {
 
 export function ProjectHeader({
   projectId,
+  slug,
   name,
   actions,
 }: {
   projectId: string;
+  slug: string;
   name: string;
   /** Extra buttons before delete, e.g. the favorite star. */
   actions?: React.ReactNode;
 }) {
   const router = useRouter();
+  const pathname = usePathname();
   const [pending, startTransition] = useTransition();
 
   return (
@@ -86,7 +89,14 @@ export function ProjectHeader({
           aria-label="Nome do projeto"
           maxLength={150}
           className="flex-1 text-2xl font-bold tracking-tight text-foreground"
-          onSave={(next) => renameProjectAction(projectId, next)}
+          onSave={async (next) => {
+            const result = await renameProjectAction(projectId, next);
+            // The slug follows the name: move to the new URL, same tab
+            if (result.ok && result.data.slug !== slug) {
+              router.replace(`/projetos/${result.data.slug}${pathname.slice(`/projetos/${slug}`.length)}`);
+            }
+            return result;
+          }}
         />
         {actions}
         <ConfirmDeleteButton
@@ -104,7 +114,7 @@ export function ProjectHeader({
           }
         />
       </div>
-      <ProjectTabs projectId={projectId} />
+      <ProjectTabs slug={slug} />
     </div>
   );
 }

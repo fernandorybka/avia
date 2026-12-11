@@ -27,7 +27,7 @@ function NewProjectForm() {
             toast.error(result.error);
             return;
           }
-          router.push(`/projetos/${result.data.id}/orcamento`);
+          router.push(`/projetos/${result.data.slug}/orcamento`);
         });
       }}
     >
@@ -53,7 +53,7 @@ export function ProjectList({ projects }: { projects: ProjectListItem[] }) {
           {projects.map((project) => (
             <li key={project.id}>
               <Link
-                href={project.hasBudget ? `/projetos/${project.id}` : `/projetos/${project.id}/orcamento`}
+                href={project.hasBudget ? `/projetos/${project.slug}` : `/projetos/${project.slug}/orcamento`}
                 className="flex items-center gap-3 px-4 py-3 hover:bg-muted/40"
               >
                 <span className="min-w-0 flex-1">

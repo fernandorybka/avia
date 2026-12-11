@@ -21,9 +21,11 @@ import { applyMapping, isValidMapping, selectIncludedItems, type ColumnMapping, 
 import { linksByRowToIndexes, matchBudgetItems, type CurrentBudgetItem } from "@/lib/budget-diff";
 import { paymentInputSchema, type PaymentInput } from "@/lib/projects";
 import { requireOwnedProject, requireProjectManager } from "@/lib/project-guard";
+import { projectSlugAfterRename, uniqueProjectSlug } from "@/lib/slug";
 import { decryptCents, decryptOptional } from "@/services/project-services";
 import {
   hasPgErrorCode,
+  isUniqueViolation,
   PG_DIVISION_BY_ZERO,
   ProjectError,
   requireId,
@@ -50,25 +52,57 @@ async function deleteR2Quietly(storageKeys: string[]) {
 
 /* ---------- Projects ---------- */
 
-export async function createProjectAction(rawName: string): Promise<ActionResult<{ id: string }>> {
+/** Slugs of the owner's projects, the one being renamed left out. */
+async function takenProjectSlugs(ownerUserId: string, exceptProjectId?: string): Promise<string[]> {
+  const rows = await db
+    .select({ slug: projects.slug })
+    .from(projects)
+    .where(exceptProjectId ? and(eq(projects.ownerUserId, ownerUserId), ne(projects.id, exceptProjectId)) : eq(projects.ownerUserId, ownerUserId));
+  return rows.map((row) => row.slug);
+}
+
+/**
+ * Runs `write` with a free slug. Two saves racing for the same slug: the loser hits the
+ * unique (owner, slug) index and tries once more with the winner's slug now taken.
+ */
+async function withFreeSlug<T>(pickSlug: () => Promise<string>, write: (slug: string) => Promise<T>): Promise<T> {
+  try {
+    return await write(await pickSlug());
+  } catch (error) {
+    if (!isUniqueViolation(error)) throw error;
+    return write(await pickSlug());
+  }
+}
+
+export async function createProjectAction(rawName: string): Promise<ActionResult<{ id: string; slug: string }>> {
   return runProjectAction("createProject", async () => {
     const userId = await requireProjectManager();
-    const [project] = await db
-      .insert(projects)
-      .values({ ownerUserId: userId, name: requireText(rawName, "Nome do projeto", 150) })
-      .returning({ id: projects.id });
-    return { id: project.id };
+    const name = requireText(rawName, "Nome do projeto", 150);
+    return withFreeSlug(
+      async () => uniqueProjectSlug(name, await takenProjectSlugs(userId)),
+      async (slug) => {
+        const [project] = await db
+          .insert(projects)
+          .values({ ownerUserId: userId, name, slug })
+          .returning({ id: projects.id, slug: projects.slug });
+        return project;
+      }
+    );
   });
 }
 
-export async function renameProjectAction(projectId: string, rawName: string): Promise<ActionResult> {
+/** The slug follows the name; the client moves to the returned slug's URL when it changed. */
+export async function renameProjectAction(projectId: string, rawName: string): Promise<ActionResult<{ slug: string }>> {
   return runProjectAction("renameProject", async () => {
-    const { project } = await requireOwnedProject(projectId);
-    await db
-      .update(projects)
-      .set({ name: requireText(rawName, "Nome do projeto", 150) })
-      .where(eq(projects.id, project.id));
-    return null;
+    const { userId, project } = await requireOwnedProject(projectId);
+    const name = requireText(rawName, "Nome do projeto", 150);
+    return withFreeSlug(
+      async () => projectSlugAfterRename(name, project.slug, await takenProjectSlugs(userId, project.id)),
+      async (slug) => {
+        await db.update(projects).set({ name, slug }).where(eq(projects.id, project.id));
+        return { slug };
+      }
+    );
   });
 }
 

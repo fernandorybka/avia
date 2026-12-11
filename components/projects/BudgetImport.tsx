@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { AlertTriangle, Download, FileSpreadsheet, FileUp, Loader2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -137,6 +137,7 @@ function MappingStep({
   onCancel: () => void;
 }) {
   const router = useRouter();
+  const { slug } = useParams<{ slug: string }>();
   const [pending, startTransition] = useTransition();
   const [sheetIndex, setSheetIndex] = useState(() =>
     Math.max(0, draft.sheets.findIndex((sheet) => sheet.name === lastMapping?.sheetName))
@@ -188,7 +189,7 @@ function MappingStep({
         return;
       }
       toast.success(`Orçamento aplicado: ${outcome.data.itemCount} rubrica(s)`);
-      router.push(`/projetos/${projectId}/rubricas`);
+      router.push(`/projetos/${slug}/rubricas`);
     });
   };
 

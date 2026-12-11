@@ -1,10 +1,12 @@
 import { BudgetImport } from "@/components/projects/BudgetImport";
 import { getBudgetPageData, getOwnedProjectDataForRender } from "@/services/project-services";
+import { redirectLegacyProjectUrl } from "@/lib/project-guard";
 
-export default async function ProjectBudgetPage({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
+export default async function ProjectBudgetPage({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
+  await redirectLegacyProjectUrl(slug, "/orcamento");
   // Ownership is checked inside the batched read; the budget versions are only read after it
-  const { projectId, data } = await getOwnedProjectDataForRender(id);
+  const { projectId, data } = await getOwnedProjectDataForRender(slug);
   const page = await getBudgetPageData(projectId);
 
   const currentItems = data.items.map((item) => ({

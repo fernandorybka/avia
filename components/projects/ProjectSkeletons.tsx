@@ -16,7 +16,7 @@ const NAME_WIDTHS = ["w-56", "w-40", "w-64", "w-48", "w-36", "w-52"];
 
 /**
  * Fallback for the /projetos access gate, which wraps every projects route: picks the shape from the URL.
- * On /projetos/[id] the URL can't be read while prerendering, so the project shell is the static fallback.
+ * On /projetos/[slug] the URL can't be read while prerendering, so the project shell is the static fallback.
  */
 export function ProjectsRouteSkeleton() {
   return (
@@ -83,8 +83,8 @@ export function ProjectShellSkeleton() {
 }
 
 function ProjectTabsFromUrl() {
-  const { id } = useParams<{ id: string }>();
-  return <ProjectTabs projectId={id} />;
+  const { slug } = useParams<{ slug: string }>();
+  return <ProjectTabs slug={slug} />;
 }
 
 function ProjectTabsSkeleton() {

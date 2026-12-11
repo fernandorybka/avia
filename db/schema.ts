@@ -138,10 +138,12 @@ export const projects = pgTable("projects", {
   id: uuid("id").primaryKey().defaultRandom(),
   ownerUserId: varchar("owner_user_id", { length: 255 }).notNull(),
   name: text("name").notNull(), // Public name of the cultural project, not sensitive
+  slug: text("slug").notNull(), // URL of the project, from its name; unique per owner (lib/slug.ts)
   currentVersionId: uuid("current_version_id").references((): AnyPgColumn => budgetVersions.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 }, (t) => [
   index("projects_owner_user_id_idx").on(t.ownerUserId),
+  uniqueIndex("projects_owner_user_id_slug_idx").on(t.ownerUserId, t.slug),
 ]);
 
 // One row per uploaded spreadsheet; "draft" until the column mapping is confirmed

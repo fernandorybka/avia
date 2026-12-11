@@ -33,10 +33,10 @@ const FAVORITE_SOURCES: Record<FavoriteKind, { load: (userId: string, ids: strin
       const validIds = ids.filter((id) => UUID.test(id));
       if (validIds.length === 0 || !(await can("projects:use"))) return new Map();
       const rows = await db
-        .select({ id: projects.id, name: projects.name })
+        .select({ id: projects.id, name: projects.name, slug: projects.slug })
         .from(projects)
         .where(and(inArray(projects.id, validIds), eq(projects.ownerUserId, userId)));
-      return new Map(rows.map((row) => [row.id, { title: row.name, href: `/projetos/${row.id}` }]));
+      return new Map(rows.map((row) => [row.id, { title: row.name, href: `/projetos/${row.slug}` }]));
     },
   },
 };

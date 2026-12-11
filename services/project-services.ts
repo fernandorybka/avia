@@ -15,6 +15,7 @@ import {
 } from "@/db/schema";
 import { decryptFieldValue } from "@/lib/field-encryption";
 import { canAccessProject } from "@/lib/project-access";
+import { isProjectSlug } from "@/lib/slug";
 import { ProjectAccessError, requireProjectManager } from "@/lib/project-guard";
 import {
   checklistStatus,
@@ -34,7 +35,7 @@ import type { ColumnMapping } from "@/lib/budget-mapping";
  * Values are decrypted here, on the server, and only for that scope.
  */
 
-export type ProjectListItem = { id: string; name: string; hasBudget: boolean; createdAt: string };
+export type ProjectListItem = { id: string; slug: string; name: string; hasBudget: boolean; createdAt: string };
 
 export type PaymentTypeView = {
   id: string;
@@ -94,13 +95,14 @@ export function decryptOptional(value: string | null): string | null {
 
 export async function getOwnedProjects(ownerUserId: string): Promise<ProjectListItem[]> {
   const rows = await db
-    .select({ id: projects.id, name: projects.name, currentVersionId: projects.currentVersionId, createdAt: projects.createdAt })
+    .select({ id: projects.id, slug: projects.slug, name: projects.name, currentVersionId: projects.currentVersionId, createdAt: projects.createdAt })
     .from(projects)
     .where(eq(projects.ownerUserId, ownerUserId))
     .orderBy(desc(projects.createdAt));
 
   return rows.map((row) => ({
     id: row.id,
+    slug: row.slug,
     name: row.name,
     hasBudget: row.currentVersionId !== null,
     createdAt: row.createdAt.toISOString(),
@@ -176,24 +178,24 @@ export async function getPaymentTypes(ownerUserId: string): Promise<PaymentTypeV
 }
 
 /**
- * The project tabs' single read: ownership check and all their data in ONE Neon round trip
+ * The project tabs' single read, by the slug in the URL: ownership check and all their data in ONE Neon round trip
  * (db.batch sends every query in one HTTP request). Replaces requireOwnedProject + a second
  * round of queries, which made each tab switch wait for two trips to the database.
  * Every data query is also scoped to "this id AND owned by this user" in SQL, so nothing
  * from someone else's project is read even before the ownership check below runs.
  */
 export const getOwnedProjectDataForRender = cache(
-  async (projectId: string): Promise<{ userId: string; projectId: string; data: ProjectData }> => {
+  async (slug: string): Promise<{ userId: string; projectId: string; data: ProjectData }> => {
     const userId = await requireProjectManager();
-    if (!/^[0-9a-f-]{36}$/i.test(projectId)) {
+    if (!isProjectSlug(slug)) {
       throw new ProjectAccessError();
     }
 
-    const ownedProject = and(eq(projects.id, projectId), eq(projects.ownerUserId, userId));
+    const ownedProject = and(eq(projects.slug, slug), eq(projects.ownerUserId, userId));
     const ownedProjectIds = db.select({ id: projects.id }).from(projects).where(ownedProject);
 
     const [projectRows, itemRows, paymentRows, typeRows, stateRows] = await db.batch([
-      db.select({ ownerUserId: projects.ownerUserId }).from(projects).where(ownedProject).limit(1),
+      db.select({ id: projects.id, ownerUserId: projects.ownerUserId }).from(projects).where(ownedProject).limit(1),
       db
         .select()
         .from(budgetItems)
@@ -223,7 +225,7 @@ export const getOwnedProjectDataForRender = cache(
       types = await getPaymentTypes(userId);
     }
 
-    return { userId, projectId, data: buildProjectData(itemRows, paymentRows, types, stateRows) };
+    return { userId, projectId: project.id, data: buildProjectData(itemRows, paymentRows, types, stateRows) };
   }
 );
 

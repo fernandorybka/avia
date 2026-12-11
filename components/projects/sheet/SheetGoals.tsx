@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 import { addGoalsAction, deleteGoalAction, updateGoalAction } from "@/services/project-sheet-actions";
 import { MAX_GOAL_LENGTH, splitGoals } from "@/lib/project-goals";
 import type { GoalView } from "@/services/project-sheet-services";
-import { EditableText, SheetSection, runWithToast } from "./shared";
+import { EditableText, INLINE_FIELD, ROW_DELETE, SheetSection, runWithToast } from "./shared";
 
 export function SheetGoals({ projectId, goals }: { projectId: string; goals: GoalView[] }) {
   // Ticking shows at once; the server's order (done ones last) arrives with the refresh
@@ -35,9 +35,9 @@ export function SheetGoals({ projectId, goals }: { projectId: string; goals: Goa
       }
     >
       {optimisticGoals.length > 0 && (
-        <ul className="space-y-1">
+        <ul className="space-y-0.5">
           {optimisticGoals.map((goal) => (
-            <li key={goal.id} className="flex items-start gap-2">
+            <li key={goal.id} className="group/row flex items-start gap-2">
               <input
                 type="checkbox"
                 checked={goal.done}
@@ -59,6 +59,7 @@ export function SheetGoals({ projectId, goals }: { projectId: string; goals: Goa
                 onSave={(text) => updateGoalAction(projectId, goal.id, { text })}
               />
               <ConfirmDeleteButton
+                className={ROW_DELETE}
                 label={`Excluir: ${goal.text}`}
                 onConfirm={() => runWithToast(() => deleteGoalAction(projectId, goal.id))}
               />
@@ -92,13 +93,14 @@ function NewGoalForm({ projectId }: { projectId: string }) {
 
   return (
     <form
-      className="space-y-2"
+      className="space-y-1"
       onSubmit={(event) => {
         event.preventDefault();
         submit();
       }}
     >
       <div className="flex items-start gap-2">
+        <Plus className="mt-2 size-4 shrink-0 text-muted-foreground" aria-hidden />
         <Textarea
           value={text}
           onChange={(event) => setText(event.target.value)}
@@ -110,18 +112,19 @@ function NewGoalForm({ projectId }: { projectId: string }) {
             }
           }}
           aria-label="Novos objetivos e metas, um por linha"
-          placeholder="Ex.: Realizar 10 apresentações gratuitas"
+          placeholder="Novo objetivo ou meta (cole uma lista para adicionar vários)"
           rows={1}
-          className="min-h-9 max-h-60 py-1.5 text-sm"
+          className={cn(INLINE_FIELD, "field-sizing-content max-h-60 resize-none")}
         />
-        <Button type="submit" variant="outline" disabled={saving || count === 0} className="shrink-0">
-          <Plus />
-          {count > 1 ? `Adicionar ${count}` : "Adicionar"}
-        </Button>
+        {count > 0 && (
+          <Button type="submit" size="sm" disabled={saving} className="mt-0.5 shrink-0">
+            {count > 1 ? `Adicionar ${count}` : "Adicionar"}
+          </Button>
+        )}
       </div>
-      <p className="text-xs text-muted-foreground">
-        Cole uma lista para adicionar vários de uma vez: cada linha vira um item. Tracinhos e bolinhas no começo são ignorados.
-      </p>
+      {count > 1 && (
+        <p className="pl-6 text-xs text-muted-foreground">Cada linha vira um item; tracinhos e bolinhas no começo são ignorados.</p>
+      )}
     </form>
   );
 }

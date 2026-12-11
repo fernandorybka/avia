@@ -76,8 +76,16 @@ export function SheetSection({
   );
 }
 
-/** Looks like an input at rest, so empty fields read as "fill me in"; for EditableCell. */
-export const FIELD_INPUT = "w-full border-input bg-transparent px-2.5 py-1.5 text-sm placeholder:text-muted-foreground dark:bg-input/30";
+/** A row's delete button: shown when the row is hovered or focused, always on touch screens. */
+export const ROW_DELETE =
+  "opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100";
+
+/**
+ * Reads as text at rest, like the project's name: an outline shows on hover, a field on focus.
+ * For EditableCell and plain inputs alike.
+ */
+export const INLINE_FIELD =
+  "w-full h-auto min-h-8 rounded-md border-transparent bg-transparent px-2 py-1 text-sm shadow-none placeholder:text-muted-foreground/60 hover:border-border focus-visible:border-ring focus-visible:bg-background dark:bg-transparent";
 
 /** A date that saves on blur or Enter; an emptied field saves as "" (clear). Reverts if the save fails. */
 export function DateField({
@@ -107,6 +115,7 @@ function DateFieldInner({
     <input
       type="date"
       defaultValue={value}
+      data-empty={value === ""}
       disabled={saving}
       onKeyDown={(event) => {
         if (event.key === "Enter") event.currentTarget.blur();
@@ -127,8 +136,10 @@ function DateFieldInner({
         }
       }}
       className={cn(
-        "h-9 rounded-md border border-input bg-transparent px-2.5 text-sm outline-none transition-colors",
-        "focus:border-ring focus:ring-3 focus:ring-ring/30 disabled:opacity-60 dark:bg-input/30",
+        "h-8 rounded-md border border-transparent bg-transparent px-2 text-sm outline-none transition-colors",
+        "hover:border-border focus:border-ring focus:bg-background focus:ring-3 focus:ring-ring/30 disabled:opacity-60",
+        // An empty date reads as a hint, not as a value
+        "data-[empty=true]:not-focus:text-muted-foreground/60",
         className
       )}
       {...props}

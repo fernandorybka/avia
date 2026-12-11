@@ -1,13 +1,14 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useState } from "react";
 import { ExternalLink, Link2, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ConfirmDeleteButton, EditableCell } from "@/components/shared/editable";
 import { addProjectLinkAction, deleteProjectLinkAction, updateProjectLinkAction } from "@/services/project-sheet-actions";
 import type { ProjectLinkView } from "@/services/project-sheet-services";
-import { FIELD_INPUT, SheetSection, runWithToast } from "./shared";
+import { cn } from "@/lib/utils";
+import { INLINE_FIELD, ROW_DELETE, SheetSection, runWithToast } from "./shared";
 
 export function SheetLinks({ projectId, links }: { projectId: string; links: ProjectLinkView[] }) {
   return (
@@ -26,9 +27,9 @@ export function SheetLinks({ projectId, links }: { projectId: string; links: Pro
       description="Pasta no drive, formulário de inscrição, release, o que quiser ter à mão."
     >
       {links.length > 0 && (
-        <ul className="divide-y">
+        <ul className="space-y-1">
           {links.map((link) => (
-            <li key={link.id} className="flex items-center gap-2 py-2">
+            <li key={link.id} className="group/row flex items-center gap-2">
               <Link2 className="size-4 shrink-0 text-muted-foreground" aria-hidden />
               <div className="min-w-0 flex-1">
                 <EditableCell
@@ -52,6 +53,7 @@ export function SheetLinks({ projectId, links }: { projectId: string; links: Pro
                 </a>
               </Button>
               <ConfirmDeleteButton
+                className={ROW_DELETE}
                 label={`Excluir o link ${link.label}`}
                 onConfirm={() => runWithToast(() => deleteProjectLinkAction(projectId, link.id))}
               />
@@ -66,14 +68,13 @@ export function SheetLinks({ projectId, links }: { projectId: string; links: Pro
 }
 
 function NewLinkForm({ projectId }: { projectId: string }) {
-  const id = useId();
   const [label, setLabel] = useState("");
   const [url, setUrl] = useState("");
   const [saving, setSaving] = useState(false);
 
   return (
     <form
-      className="flex flex-wrap items-end gap-2"
+      className="flex flex-wrap items-center gap-x-2 gap-y-1"
       onSubmit={async (event) => {
         event.preventDefault();
         setSaving(true);
@@ -85,37 +86,31 @@ function NewLinkForm({ projectId }: { projectId: string }) {
         }
       }}
     >
-      <div className="min-w-36 flex-1">
-        <label htmlFor={`${id}-url`} className="mb-1.5 block text-xs font-medium text-muted-foreground">
-          Endereço
-        </label>
-        <Input
-          id={`${id}-url`}
-          value={url}
-          onChange={(event) => setUrl(event.target.value)}
-          placeholder="https://…"
-          inputMode="url"
-          maxLength={2000}
-          className={FIELD_INPUT}
-        />
-      </div>
-      <div className="min-w-36 flex-1">
-        <label htmlFor={`${id}-label`} className="mb-1.5 block text-xs font-medium text-muted-foreground">
-          Nome (opcional)
-        </label>
-        <Input
-          id={`${id}-label`}
-          value={label}
-          onChange={(event) => setLabel(event.target.value)}
-          placeholder="Ex.: Pasta de fotos"
-          maxLength={150}
-          className={FIELD_INPUT}
-        />
-      </div>
-      <Button type="submit" variant="outline" disabled={saving || !url.trim()}>
-        <Plus />
-        Adicionar
-      </Button>
+      <Plus className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+      <Input
+        value={url}
+        onChange={(event) => setUrl(event.target.value)}
+        aria-label="Endereço do novo link"
+        placeholder="Cole um link"
+        inputMode="url"
+        maxLength={2000}
+        className={cn(INLINE_FIELD, "min-w-40 flex-1")}
+      />
+      {url.trim() && (
+        <>
+          <Input
+            value={label}
+            onChange={(event) => setLabel(event.target.value)}
+            aria-label="Nome do novo link (opcional)"
+            placeholder="Nome (opcional)"
+            maxLength={150}
+            className={cn(INLINE_FIELD, "min-w-36 flex-1")}
+          />
+          <Button type="submit" size="sm" disabled={saving}>
+            Adicionar
+          </Button>
+        </>
+      )}
     </form>
   );
 }

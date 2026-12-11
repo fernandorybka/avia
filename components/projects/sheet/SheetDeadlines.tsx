@@ -16,7 +16,7 @@ import {
 } from "@/services/project-sheet-actions";
 import type { ProjectSheetData } from "@/services/project-sheet-services";
 import { DeadlineBadge, ProjectStatusBadge } from "../DeadlineBadges";
-import { DateField, FIELD_INPUT, SheetSection, runWithToast } from "./shared";
+import { DateField, INLINE_FIELD, ROW_DELETE, SheetSection, runWithToast } from "./shared";
 
 export function SheetDeadlines({ projectId, data }: { projectId: string; data: ProjectSheetData }) {
   const id = useId();
@@ -29,29 +29,31 @@ export function SheetDeadlines({ projectId, data }: { projectId: string; data: P
       title="Prazos"
       description="Avisamos no projeto e na página inicial a partir de 30 dias antes de cada data."
     >
-      <div className="space-y-2 rounded-xl border border-dashed p-3">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <label htmlFor={`${id}-end`} className="text-sm font-medium text-foreground">
-            {END_MILESTONE_NAME}
-          </label>
-          <DateField
-            id={`${id}-end`}
-            value={endDate}
-            onSave={(next) => updateProjectDetailAction(projectId, "endDate", next)}
-          />
-          <ProjectStatusBadge status={projectStatus(endDate, data.today)} />
-          {endAlert && <DeadlineBadge alert={endAlert} />}
+      <div className="grid grid-cols-[7rem_minmax(0,1fr)] items-start gap-x-3 sm:grid-cols-[8.5rem_minmax(0,1fr)]">
+        <label htmlFor={`${id}-end`} className="pt-1.5 text-sm text-muted-foreground">
+          {END_MILESTONE_NAME}
+        </label>
+        <div className="space-y-1">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <DateField
+              id={`${id}-end`}
+              value={endDate}
+              onSave={(next) => updateProjectDetailAction(projectId, "endDate", next)}
+            />
+            <ProjectStatusBadge status={projectStatus(endDate, data.today)} />
+            {endAlert && <DeadlineBadge alert={endAlert} />}
+          </div>
+          <p className="px-2 text-xs text-muted-foreground">Define o status: em andamento, terminando (últimos 30 dias) ou encerrado.</p>
         </div>
-        <p className="text-xs text-muted-foreground">Define o status do projeto: em andamento, terminando (últimos 30 dias) ou encerrado.</p>
       </div>
 
       {data.milestones.length > 0 && (
-        <ul className="divide-y">
+        <ul className="space-y-0.5">
           {data.milestones.map((milestone) => {
             const alert = deadlineAlert({ ...milestone, isEnd: false }, data.today);
             const passed = milestone.date < data.today;
             return (
-              <li key={milestone.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 py-2">
+              <li key={milestone.id} className="group/row flex flex-wrap items-center gap-x-2 gap-y-1">
                 <EditableCell
                   value={milestone.name}
                   aria-label={`Nome do marco ${milestone.name}`}
@@ -71,6 +73,7 @@ export function SheetDeadlines({ projectId, data }: { projectId: string; data: P
                   passed && <span className="text-xs text-muted-foreground">em {formatPaymentDate(milestone.date)}</span>
                 )}
                 <ConfirmDeleteButton
+                  className={ROW_DELETE}
                   label={`Excluir o marco ${milestone.name}`}
                   onConfirm={() => runWithToast(() => deleteMilestoneAction(projectId, milestone.id))}
                 />
@@ -86,14 +89,13 @@ export function SheetDeadlines({ projectId, data }: { projectId: string; data: P
 }
 
 function NewMilestoneForm({ projectId }: { projectId: string }) {
-  const id = useId();
   const [name, setName] = useState("");
   const [date, setDate] = useState("");
   const [saving, setSaving] = useState(false);
 
   return (
     <form
-      className="flex flex-wrap items-end gap-2"
+      className="flex flex-wrap items-center gap-x-2 gap-y-1"
       onSubmit={async (event) => {
         event.preventDefault();
         setSaving(true);
@@ -105,35 +107,28 @@ function NewMilestoneForm({ projectId }: { projectId: string }) {
         }
       }}
     >
-      <div className="min-w-48 flex-1">
-        <label htmlFor={`${id}-name`} className="mb-1.5 block text-xs font-medium text-muted-foreground">
-          Novo marco
-        </label>
-        <Input
-          id={`${id}-name`}
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-          placeholder="Ex.: Relatório final, Estreia"
-          maxLength={120}
-          className={FIELD_INPUT}
-        />
-      </div>
-      <div>
-        <label htmlFor={`${id}-date`} className="mb-1.5 block text-xs font-medium text-muted-foreground">
-          Data
-        </label>
-        <Input
-          id={`${id}-date`}
-          type="date"
-          value={date}
-          onChange={(event) => setDate(event.target.value)}
-          className="h-9 w-auto"
-        />
-      </div>
-      <Button type="submit" variant="outline" disabled={saving || !name.trim() || !date}>
-        <Plus />
-        Adicionar
-      </Button>
+      <Plus className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+      <Input
+        value={name}
+        onChange={(event) => setName(event.target.value)}
+        aria-label="Nome do novo marco"
+        placeholder="Novo marco, como Relatório final ou Estreia"
+        maxLength={120}
+        className={cn(INLINE_FIELD, "min-w-48 flex-1")}
+      />
+      <Input
+        type="date"
+        value={date}
+        onChange={(event) => setDate(event.target.value)}
+        aria-label="Data do novo marco"
+        data-empty={date === ""}
+        className={cn(INLINE_FIELD, "w-auto data-[empty=true]:not-focus:text-muted-foreground/60")}
+      />
+      {(name.trim() || date) && (
+        <Button type="submit" size="sm" disabled={saving || !name.trim() || !date}>
+          Adicionar
+        </Button>
+      )}
     </form>
   );
 }

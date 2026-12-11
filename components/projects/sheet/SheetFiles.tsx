@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 import { fileTooLargeMessage, formatFileSize, MAX_PROJECT_FILE_BYTES } from "@/lib/project-files";
 import { deleteProjectFileAction, renameProjectFileAction, uploadProjectFileAction } from "@/services/project-sheet-actions";
 import type { ProjectFileView } from "@/services/project-sheet-services";
-import { FIELD_INPUT, SheetSection, runWithToast } from "./shared";
+import { INLINE_FIELD, ROW_DELETE, SheetSection, runWithToast } from "./shared";
 
 export function SheetFiles({ projectId, files }: { projectId: string; files: ProjectFileView[] }) {
   return (
@@ -29,9 +29,9 @@ export function SheetFiles({ projectId, files }: { projectId: string; files: Pro
       description="Qualquer arquivo de até 2 MB: termo assinado, edital, comprovantes…"
     >
       {files.length > 0 && (
-        <ul className="divide-y">
+        <ul className="space-y-1">
           {files.map((file) => (
-            <li key={file.id} className="flex items-center gap-2 py-2">
+            <li key={file.id} className="group/row flex items-center gap-2">
               <FileText className="size-4 shrink-0 text-muted-foreground" aria-hidden />
               <EditableCell
                 value={file.name}
@@ -49,6 +49,7 @@ export function SheetFiles({ projectId, files }: { projectId: string; files: Pro
                 </a>
               </Button>
               <ConfirmDeleteButton
+                className={ROW_DELETE}
                 label={`Excluir o arquivo ${file.name}`}
                 onConfirm={() => runWithToast(() => deleteProjectFileAction(projectId, file.id))}
               />
@@ -154,7 +155,7 @@ function UploadForm({ projectId }: { projectId: string }) {
               placeholder="Nome do arquivo"
               maxLength={150}
               autoFocus
-              className={FIELD_INPUT}
+              className={INLINE_FIELD}
             />
           </div>
           <Button type="submit" disabled={saving || !name.trim()}>

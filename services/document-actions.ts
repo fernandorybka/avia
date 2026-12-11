@@ -58,6 +58,23 @@ function refreshCadastros(userId: string) {
   revalidatePath("/pessoas");
 }
 
+/**
+ * People are found by name when a document is generated, so two with the same name (case aside)
+ * would be merged. `exceptId` lets a person keep their own name, e.g. to change only its case.
+ */
+async function assertPersonNameFree(userId: string, name: string, exceptId?: string): Promise<void> {
+  const [clash] = await db
+    .select({ id: documentGenerations.id })
+    .from(documentGenerations)
+    .where(and(
+      eq(documentGenerations.userId, userId),
+      sql`lower(${documentGenerations.name}) = lower(${name})`,
+      exceptId ? sql`${documentGenerations.id} <> ${exceptId}` : undefined
+    ))
+    .limit(1);
+  if (clash) throw new UserFacingError(`Já existe uma pessoa chamada "${name}".`);
+}
+
 /* ---------- Templates ---------- */
 
 /** Redirects to the new template on success; returns the error otherwise. */
@@ -178,7 +195,9 @@ export async function createGenerationAction(
   rawGenerationName: string,
   values: Record<string, string>,
   shouldSave: Record<string, boolean>,
-  rawGroupName: string | null = null
+  rawGroupName: string | null = null,
+  /** A person picked in the form whose name was changed there: renamed instead of creating a new one. */
+  renameGenerationId: string | null = null
 ): Promise<ActionResult<{ generationId: string }>> {
   return runAction(SCOPE, "createGeneration", async () => {
     const userId = await requireUserId();
@@ -190,11 +209,25 @@ export async function createGenerationAction(
     const sanitizedValues = sanitizeRecord(values);
     const groupName = normalizeGroupName(sanitizeText(rawGroupName ?? "", 255));
 
-    let [generation] = await db
-      .select()
-      .from(documentGenerations)
-      .where(and(eq(documentGenerations.userId, userId), eq(documentGenerations.name, generationName)))
-      .limit(1);
+    let generation: typeof documentGenerations.$inferSelect;
+    if (renameGenerationId) {
+      const id = await requireOwnedGeneration(renameGenerationId, userId);
+      await assertPersonNameFree(userId, generationName, id);
+      [generation] = await db.update(documentGenerations)
+        .set({ name: generationName, groupName })
+        .where(eq(documentGenerations.id, id))
+        .returning();
+      // Other templates may have saved the name as Nome or nome: keep every spelling in step
+      await db.update(documentGenerationValues)
+        .set({ fieldValue: encryptFieldValue(generationName) })
+        .where(and(eq(documentGenerationValues.generationId, id), sql`upper(${documentGenerationValues.fieldKey}) = 'NOME'`));
+    } else {
+      [generation] = await db
+        .select()
+        .from(documentGenerations)
+        .where(and(eq(documentGenerations.userId, userId), eq(documentGenerations.name, generationName)))
+        .limit(1);
+    }
 
     if (!generation) {
       [generation] = await db.insert(documentGenerations).values({ name: generationName, groupName, userId }).returning();
@@ -242,6 +275,95 @@ export async function fetchGenerationValuesAction(generationId: string): Promise
       fieldKey: value.fieldKey,
       fieldValue: decryptFieldValue(value.fieldValue),
     }));
+  });
+}
+
+export type CreatedPerson = {
+  generation: { id: string; name: string; groupName: string | null; createdAt: Date };
+  nameValue: GenerationValue;
+};
+
+/**
+ * Creates a person straight from Pessoas, without generating a document. The name is also saved as
+ * the NOME field, so the person fills ##NOME## like one saved from a generation would.
+ */
+export async function createPersonAction(
+  rawName: string,
+  rawGroupName: string | null = null
+): Promise<ActionResult<CreatedPerson>> {
+  return runAction(SCOPE, "createPerson", async () => {
+    const userId = await requireUserId();
+
+    const name = sanitizeText(rawName ?? "", 255);
+    if (!name) throw new UserFacingError("Digite o nome da pessoa.");
+    const groupName = normalizeGroupName(sanitizeText(rawGroupName ?? "", 255));
+
+    await assertPersonNameFree(userId, name);
+
+    const [generation] = await db
+      .insert(documentGenerations)
+      .values({ name, groupName, userId })
+      .returning({
+        id: documentGenerations.id,
+        name: documentGenerations.name,
+        groupName: documentGenerations.groupName,
+        createdAt: documentGenerations.createdAt,
+      });
+
+    const [nameValue] = await db
+      .insert(documentGenerationValues)
+      .values({ generationId: generation.id, fieldKey: "NOME", fieldValue: encryptFieldValue(name) })
+      .returning({ id: documentGenerationValues.id });
+
+    refreshCadastros(userId);
+    return {
+      generation,
+      nameValue: { id: nameValue.id, generationId: generation.id, fieldKey: "NOME", fieldValue: name },
+    };
+  });
+}
+
+/**
+ * Renames a person: the name that identifies them and their NOME field change together, so the
+ * lists, the document form and ##NOME## all show the new name.
+ */
+export async function renamePersonAction(
+  generationId: string,
+  rawName: string
+): Promise<ActionResult<{ name: string; nameValues: GenerationValue[] }>> {
+  return runAction(SCOPE, "renamePerson", async () => {
+    const userId = await requireUserId();
+    const id = await requireOwnedGeneration(generationId, userId);
+
+    const name = sanitizeText(rawName ?? "", 255);
+    if (!name) throw new UserFacingError("O nome não pode ficar vazio.");
+
+    await assertPersonNameFree(userId, name, id);
+
+    await db.update(documentGenerations).set({ name }).where(eq(documentGenerations.id, id));
+
+    // Keep the NOME field in step, whatever case the template used for it (NOME, Nome, nome)
+    const nameRows = await db
+      .select({ id: documentGenerationValues.id, fieldKey: documentGenerationValues.fieldKey })
+      .from(documentGenerationValues)
+      .where(and(eq(documentGenerationValues.generationId, id), sql`upper(${documentGenerationValues.fieldKey}) = 'NOME'`));
+    const encrypted = encryptFieldValue(name);
+    let nameValues: GenerationValue[];
+    if (nameRows.length > 0) {
+      await db.update(documentGenerationValues)
+        .set({ fieldValue: encrypted })
+        .where(and(eq(documentGenerationValues.generationId, id), sql`upper(${documentGenerationValues.fieldKey}) = 'NOME'`));
+      nameValues = nameRows.map(row => ({ id: row.id, generationId: id, fieldKey: row.fieldKey, fieldValue: name }));
+    } else {
+      const [inserted] = await db.insert(documentGenerationValues)
+        .values({ generationId: id, fieldKey: "NOME", fieldValue: encrypted })
+        .returning({ id: documentGenerationValues.id });
+      nameValues = [{ id: inserted.id, generationId: id, fieldKey: "NOME", fieldValue: name }];
+    }
+
+    refreshCadastros(userId);
+    revalidatePath("/documentos/[slug]", "page");
+    return { name, nameValues };
   });
 }
 
@@ -321,6 +443,8 @@ export async function upsertGenerationValueAction(
     }
     const [[fieldKey, fieldValue]] = Object.entries(sanitizeRecord({ [cleanKey]: rawFieldValue }));
     if (!fieldValue) throw new UserFacingError("O valor não pode ficar vazio.");
+    // NOME is the person's name: it changes through renamePersonAction, together with the person
+    if (fieldKey.toUpperCase() === "NOME") throw new UserFacingError("Para mudar o nome, use Renomear pessoa.");
 
     const id = await requireOwnedGeneration(generationId, userId);
 

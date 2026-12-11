@@ -1,6 +1,6 @@
 "use client";
 
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { Button } from "./ui/button";
@@ -51,6 +51,7 @@ export function TemplateForm({ templateId, templateName, placeholders: initialPl
   }, [initialPlaceholders]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [selectedProfile, setSelectedProfile] = useState<string>("new");
+  const [nameChange, setNameChange] = useState<"rename" | "new">("rename");
   const [groupName, setGroupName] = useState<string | null>(null);
   const groupNames = useMemo(() => listGroupNames(pastGenerations, groupOrder), [pastGenerations, groupOrder]);
   const [shouldSaveMap, setShouldSaveMap] = useState<Record<string, boolean>>(() => {
@@ -65,7 +66,7 @@ export function TemplateForm({ templateId, templateName, placeholders: initialPl
   const schema = z.object(schemaShape);
   type FormData = z.infer<typeof schema>;
 
-  const { register, handleSubmit, reset, formState: { errors } } = useForm<FormData>({
+  const { register, handleSubmit, reset, control, formState: { errors } } = useForm<FormData>({
     resolver: zodResolver(schema),
     defaultValues: placeholders.reduce((acc, p) => ({ ...acc, [p.fieldKey]: "" }), {}),
   });
@@ -76,7 +77,15 @@ export function TemplateForm({ templateId, templateName, placeholders: initialPl
   if (syncedProfile.selectedProfile !== selectedProfile || syncedProfile.pastGenerations !== pastGenerations) {
     setSyncedProfile({ selectedProfile, pastGenerations });
     setGroupName(pastGenerations.find(g => g.id === selectedProfile)?.groupName ?? null);
+    setNameChange("rename");
   }
+
+  // A picked person whose name is edited here: ask whether to rename them or create someone new
+  const nameKey = placeholders.find(p => p.fieldKey.toUpperCase() === "NOME")?.fieldKey;
+  const selectedPerson = pastGenerations.find(g => g.id === selectedProfile);
+  const watchedName = useWatch({ control, name: nameKey ?? "" }) as string | undefined;
+  const typedName = nameKey ? watchedName?.trim() ?? "" : "";
+  const nameChanged = Boolean(selectedPerson && typedName && typedName !== selectedPerson.name);
 
   useEffect(() => {
     let active = true;
@@ -156,7 +165,8 @@ export function TemplateForm({ templateId, templateName, placeholders: initialPl
     
     setIsSubmitting(true);
     try {
-      const response = await createGenerationAction(templateId, genName.trim(), data, shouldSaveMap, groupName);
+      const renameId = nameChanged && nameChange === "rename" ? selectedPerson?.id ?? null : null;
+      const response = await createGenerationAction(templateId, genName.trim(), data, shouldSaveMap, groupName, renameId);
       if (!response.ok) {
         toast.error(response.error);
         return;
@@ -297,6 +307,35 @@ export function TemplateForm({ templateId, templateName, placeholders: initialPl
                     tabIndex={idx + 1}
                   />
                   
+                  {p.fieldKey === nameKey && nameChanged && selectedPerson && (
+                    <fieldset className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 space-y-2 text-sm">
+                      <legend className="sr-only">O que fazer com o novo nome</legend>
+                      <p className="text-foreground">
+                        Você mudou o nome de <strong>{selectedPerson.name}</strong>. Ao gerar:
+                      </p>
+                      <label className="flex items-start gap-2 cursor-pointer">
+                        <input
+                          type="radio"
+                          name="name-change"
+                          className="mt-1 accent-primary"
+                          checked={nameChange === "rename"}
+                          onChange={() => setNameChange("rename")}
+                        />
+                        <span>Renomear esta pessoa</span>
+                      </label>
+                      <label className="flex items-start gap-2 cursor-pointer">
+                        <input
+                          type="radio"
+                          name="name-change"
+                          className="mt-1 accent-primary"
+                          checked={nameChange === "new"}
+                          onChange={() => setNameChange("new")}
+                        />
+                        <span>Criar uma pessoa nova, mantendo {selectedPerson.name}</span>
+                      </label>
+                    </fieldset>
+                  )}
+
                   {errors[p.fieldKey] && (
                     <p className="text-xs text-destructive font-medium">{errors[p.fieldKey]?.message as string}</p>
                   )}
@@ -307,7 +346,7 @@ export function TemplateForm({ templateId, templateName, placeholders: initialPl
             <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 border-t border-border">
               <div className="text-sm text-muted-foreground flex items-center gap-2">
                 <Settings2 className="w-4 h-4" />
-                <span>Ajuste os dados e gere o documento abaixo.</span>
+                <span>Confira os dados antes de gerar o documento.</span>
               </div>
               <Button 
                   type="submit" 

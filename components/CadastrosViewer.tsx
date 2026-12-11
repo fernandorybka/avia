@@ -1,8 +1,10 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useRef, type ReactNode } from "react";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
-import { UserCircle2, Key, Calendar, Trash2, ListOrdered, Copy, Plus } from "lucide-react";
+import { UserCircle2, Key, Calendar, Trash2, ListOrdered, Copy, Plus, Pencil, Lock } from "lucide-react";
+import { NewPersonDialog } from "./NewPersonDialog";
+import type { CreatedPerson } from "@/services/document-actions";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { ConfirmDeleteButton, EditableCell } from "./shared/editable";
@@ -11,6 +13,7 @@ import {
   deleteGenerationValueAction,
   updateGenerationGroupAction,
   updateGroupOrderAction,
+  renamePersonAction,
   upsertGenerationValueAction,
 } from "@/services/document-actions";
 import { toast } from "sonner";
@@ -24,6 +27,14 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import {
   Select,
   SelectContent,
@@ -51,12 +62,15 @@ interface CadastrosViewerProps {
   generations: Generation[];
   groupedValues: Record<string, Value[]>;
   groupOrder: string[];
+  /** The page title, laid out next to the page actions. */
+  heading: ReactNode;
 }
 
 export function CadastrosViewer({ 
   generations: initialGenerations, 
   groupedValues: initialGroupedValues,
-  groupOrder: initialGroupOrder
+  groupOrder: initialGroupOrder,
+  heading,
 }: CadastrosViewerProps) {
   const [generations, setGenerations] = useState<Generation[]>(initialGenerations);
   const [groupedValues, setGroupedValues] = useState<Record<string, Value[]>>(initialGroupedValues);
@@ -141,6 +155,16 @@ export function CadastrosViewer({
     }
   };
 
+  const newKeyRef = useRef<HTMLInputElement>(null);
+
+  const addPerson = ({ generation, nameValue }: CreatedPerson) => {
+    setGenerations(prev => [...prev, generation].sort((a, b) => a.name.localeCompare(b.name, "pt-BR")));
+    setGroupedValues(prev => ({ ...prev, [generation.id]: [nameValue] }));
+    setSelectedId(generation.id);
+    // Straight to the first field to fill; the card renders on the next frame
+    requestAnimationFrame(() => newKeyRef.current?.focus());
+  };
+
   const [newKey, setNewKey] = useState("");
   const [newValue, setNewValue] = useState("");
   const [isAdding, setIsAdding] = useState(false);
@@ -167,6 +191,29 @@ export function CadastrosViewer({
     } catch (error) {
       console.error(error);
       return { ok: false, error: "Erro ao salvar o campo." };
+    }
+  };
+
+  /** The person's name and their NOME field change together. */
+  const rename = async (nextName: string): Promise<{ ok: boolean; error?: string }> => {
+    const generationId = selectedId;
+    if (!generationId) return { ok: false, error: "Nenhuma pessoa selecionada." };
+    try {
+      const result = await renamePersonAction(generationId, nextName);
+      if (!result.ok) return result;
+      const { name, nameValues } = result.data;
+      setGenerations(prev => prev
+        .map(g => g.id === generationId ? { ...g, name } : g)
+        .sort((a, b) => a.name.localeCompare(b.name, "pt-BR")));
+      setGroupedValues(prev => {
+        const others = (prev[generationId] || []).filter(v => !isNameField(v.fieldKey));
+        return { ...prev, [generationId]: [...others, ...nameValues] };
+      });
+      toast.success("Nome alterado.");
+      return { ok: true };
+    } catch (error) {
+      console.error(error);
+      return { ok: false, error: "Erro ao renomear a pessoa." };
     }
   };
 
@@ -203,152 +250,190 @@ export function CadastrosViewer({
     });
   }, [selectedId, groupedValues]);
 
-  if (generations.length === 0) {
-    return (
-      <div className="col-span-full py-16 text-center bg-card rounded-xl border border-border max-w-2xl mx-auto">
-        <p className="text-muted-foreground">Nenhuma pessoa cadastrada ainda. Ao gerar um documento, os campos marcados como &quot;Salvar&quot; viram o cadastro da pessoa aqui.</p>
-      </div>
-    );
-  }
-
   return (
-    <div className="space-y-6">
-      <div className="p-4 bg-muted/50 rounded-xl border border-border max-w-md mx-auto">
-        <div className="space-y-2">
-          <label htmlFor="profile-select" className="text-sm font-semibold text-foreground">
-            Selecione a pessoa
-          </label>
-          <Select value={selectedId} onValueChange={setSelectedId}>
-            <SelectTrigger id="profile-select" className="w-full bg-background">
-              <SelectValue placeholder="Selecione uma pessoa" />
-            </SelectTrigger>
-            <SelectContent>
-              <GroupedCadastroSelectItems items={generations} order={groupOrder} />
-            </SelectContent>
-          </Select>
+    <div className="space-y-8">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        {heading}
+        <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
+          {groupNames.length > 1 && (
+            <Dialog>
+              <DialogTrigger asChild>
+                <Button variant="outline">
+                  <ListOrdered />
+                  Ordem dos agrupamentos
+                </Button>
+              </DialogTrigger>
+              <DialogContent>
+                <DialogHeader>
+                  <DialogTitle>Ordem dos agrupamentos</DialogTitle>
+                  <DialogDescription>
+                    Arraste para definir a ordem em que os agrupamentos aparecem nas listas de pessoas. Salva na hora.
+                  </DialogDescription>
+                </DialogHeader>
+                <GroupOrderEditor groupNames={groupNames} onChange={changeGroupOrder} />
+              </DialogContent>
+            </Dialog>
+          )}
+          <NewPersonDialog
+            groupNames={groupNames}
+            defaultGroup={selectedGen?.groupName ?? null}
+            onCreated={addPerson}
+          />
         </div>
       </div>
 
-      {groupNames.length > 1 && (
-        <details className="p-4 bg-muted/50 rounded-xl border border-border max-w-md mx-auto">
-          <summary className="text-sm font-semibold text-foreground cursor-pointer flex items-center gap-2">
-            <ListOrdered className="w-4 h-4" />
-            Ordem dos agrupamentos
-          </summary>
-          <p className="text-xs text-muted-foreground mt-2 mb-3">
-            Define a ordem em que os agrupamentos aparecem nas listas de pessoas.
+      {generations.length === 0 ? (
+        <div className="py-16 px-6 text-center bg-card rounded-xl border border-border max-w-2xl mx-auto">
+          <p className="text-muted-foreground">
+            Nenhuma pessoa cadastrada ainda. Crie uma em <strong>Nova pessoa</strong>, ou gere um documento: os campos marcados como &quot;Salvar&quot; viram o cadastro da pessoa aqui.
           </p>
-          <GroupOrderEditor groupNames={groupNames} onChange={changeGroupOrder} />
-        </details>
-      )}
-
-      {selectedGen && (
-        <Card className="border-border shadow-sm overflow-hidden flex flex-col max-w-2xl mx-auto">
-          <CardHeader className="bg-muted/50 border-b border-border pb-4 flex flex-row items-center justify-between space-y-0">
-            <div>
-              <CardTitle className="flex items-center gap-2 text-xl text-foreground">
-                <UserCircle2 className="w-5 h-5 text-primary" />
-                {selectedGen.name}
-              </CardTitle>
-              <p className="text-xs text-muted-foreground flex items-center gap-1.5 mt-2">
-                <Calendar className="w-3.5 h-3.5" />
-                Salvo originalmente em: {new Date(selectedGen.createdAt).toLocaleString("pt-BR")}
-              </p>
-            </div>
-            <Button 
-                variant="ghost" 
-                size="icon" 
-                className="text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
-                onClick={() => setShowDeleteDialog(true)}
-                disabled={isDeleting}
-                title="Excluir o cadastro desta pessoa"
-              >
-                <Trash2 className="w-5 h-5" />
-              </Button>
-          </CardHeader>
-          <CardContent className="pt-4">
-            <div className="space-y-2 mb-4 pb-4 border-b border-border/50">
-              <label htmlFor="group-picker" className="text-sm font-semibold text-foreground">
-                Agrupamento
+        </div>
+      ) : (
+        <div className="space-y-6">
+          <div className="p-4 bg-muted/50 rounded-xl border border-border max-w-2xl mx-auto">
+            <div className="space-y-2">
+              <label htmlFor="profile-select" className="text-sm font-semibold text-foreground">
+                Pessoa
               </label>
-              <GroupPicker
-                id="group-picker"
-                value={selectedGen.groupName}
-                onChange={changeGroup}
-                groupNames={groupNames}
-                disabled={isSavingGroup}
-              />
+              <Select value={selectedId} onValueChange={setSelectedId}>
+                <SelectTrigger id="profile-select" className="w-full bg-background">
+                  <SelectValue placeholder="Selecione uma pessoa" />
+                </SelectTrigger>
+                <SelectContent>
+                  <GroupedCadastroSelectItems items={generations} order={groupOrder} />
+                </SelectContent>
+              </Select>
             </div>
-            {genValues.length === 0 ? (
-              <p className="text-sm text-muted-foreground italic text-center py-6">Nenhum campo salvo para esta pessoa.</p>
-            ) : (
-              <div className="space-y-2">
-                {genValues.map(v => (
-                  <div key={v.id} className="flex items-center gap-2 text-sm border-b border-border/50 pb-2 last:border-0 last:pb-0">
-                    <div className="flex items-center gap-1.5 text-muted-foreground font-medium w-2/5 shrink-0 break-all">
-                      <Key className="w-4 h-4 shrink-0 text-muted-foreground/60" />
-                      {v.fieldKey.replace(/_/g, " ")}
-                    </div>
-                    <EditableCell
-                      value={v.fieldValue}
-                      onSave={(next) => saveValue(v.fieldKey, next)}
-                      aria-label={`Valor de ${v.fieldKey.replace(/_/g, " ")}`}
-                      className="flex-1 font-mono text-sm bg-muted text-right"
-                    />
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      onClick={() => copyValue(v.fieldValue)}
-                      aria-label="Copiar valor"
-                      title="Copiar valor"
-                      className="text-muted-foreground"
-                    >
-                      <Copy />
-                    </Button>
-                    <ConfirmDeleteButton label="Excluir campo" onConfirm={() => removeValue(v.fieldKey)} />
+          </div>
+
+          {selectedGen && (
+            <Card className="border-border shadow-sm overflow-hidden flex flex-col max-w-2xl mx-auto">
+              <CardHeader className="bg-muted/50 border-b border-border pb-4 flex flex-row items-center justify-between space-y-0">
+                <div>
+                  <CardTitle className="flex items-center gap-1 text-xl text-foreground">
+                    <UserCircle2 className="w-5 h-5 shrink-0 text-primary" />
+                    {/* Click the name to rename the person */}
+                    <label className="group/rename flex min-w-0 flex-1 items-center gap-1">
+                      <EditableCell
+                        value={selectedGen.name}
+                        onSave={rename}
+                        aria-label="Renomear pessoa"
+                        title="Clique para renomear"
+                        maxLength={255}
+                        className="min-w-0 flex-1 font-semibold"
+                      />
+                      <Pencil className="w-4 h-4 shrink-0 text-muted-foreground/60 group-hover/rename:text-foreground" aria-hidden />
+                    </label>
+                  </CardTitle>
+                  <p className="text-xs text-muted-foreground flex items-center gap-1.5 mt-2">
+                    <Calendar className="w-3.5 h-3.5" />
+                    Salvo originalmente em: {new Date(selectedGen.createdAt).toLocaleString("pt-BR")}
+                  </p>
+                </div>
+                <Button 
+                    variant="ghost" 
+                    size="icon" 
+                    className="text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
+                    onClick={() => setShowDeleteDialog(true)}
+                    disabled={isDeleting}
+                    title="Excluir o cadastro desta pessoa"
+                  >
+                    <Trash2 className="w-5 h-5" />
+                  </Button>
+              </CardHeader>
+              <CardContent className="pt-4">
+                <div className="space-y-2 mb-4 pb-4 border-b border-border/50">
+                  <label htmlFor="group-picker" className="text-sm font-semibold text-foreground">
+                    Agrupamento
+                  </label>
+                  <GroupPicker
+                    id="group-picker"
+                    value={selectedGen.groupName}
+                    onChange={changeGroup}
+                    groupNames={groupNames}
+                    disabled={isSavingGroup}
+                  />
+                </div>
+                {genValues.length === 0 ? (
+                  <p className="text-sm text-muted-foreground italic text-center py-6">Nenhum campo salvo para esta pessoa.</p>
+                ) : (
+                  <div className="space-y-2">
+                    {genValues.map(v => (
+                      <div key={v.id} className="flex items-center gap-2 text-sm border-b border-border/50 pb-2 last:border-0 last:pb-0">
+                        <div className="flex items-center gap-1.5 text-muted-foreground font-medium w-2/5 shrink-0 break-all">
+                          <Key className="w-4 h-4 shrink-0 text-muted-foreground/60" />
+                          {v.fieldKey.replace(/_/g, " ")}
+                        </div>
+                        <EditableCell
+                          value={v.fieldValue}
+                          onSave={(next) => isNameField(v.fieldKey) ? rename(next) : saveValue(v.fieldKey, next)}
+                          aria-label={`Valor de ${v.fieldKey.replace(/_/g, " ")}`}
+                          className="flex-1 font-mono text-sm bg-muted text-right"
+                        />
+                        <Button
+                          variant="ghost"
+                          size="icon-sm"
+                          onClick={() => copyValue(v.fieldValue)}
+                          aria-label="Copiar valor"
+                          title="Copiar valor"
+                          className="text-muted-foreground"
+                        >
+                          <Copy />
+                        </Button>
+                        {isNameField(v.fieldKey) ? (
+                          // The name can't go: it is how the person is found when a document is generated
+                          <span className="flex size-7 items-center justify-center text-muted-foreground/50" title="O nome não pode ser excluído, só alterado">
+                            <Lock className="w-3.5 h-3.5" aria-label="O nome não pode ser excluído, só alterado" />
+                          </span>
+                        ) : (
+                          <ConfirmDeleteButton label="Excluir campo" onConfirm={() => removeValue(v.fieldKey)} />
+                        )}
+                      </div>
+                    ))}
                   </div>
-                ))}
-              </div>
-            )}
-            <form
-              className="flex flex-col sm:flex-row gap-2 mt-4 pt-4 border-t border-border/50"
-              onSubmit={async (event) => {
-                event.preventDefault();
-                if (!newKey.trim() || !newValue.trim()) return;
-                setIsAdding(true);
-                const result = await saveValue(newKey, newValue);
-                setIsAdding(false);
-                if (result.ok) {
-                  setNewKey("");
-                  setNewValue("");
-                  toast.success("Campo salvo.");
-                } else {
-                  toast.error(result.error);
-                }
-              }}
-            >
-              <Input
-                value={newKey}
-                onChange={(event) => setNewKey(event.target.value)}
-                placeholder="Campo (ex.: CPF)"
-                aria-label="Nome do novo campo"
-                maxLength={255}
-                className="sm:w-2/5"
-              />
-              <Input
-                value={newValue}
-                onChange={(event) => setNewValue(event.target.value)}
-                placeholder="Valor"
-                aria-label="Valor do novo campo"
-                className="flex-1"
-              />
-              <Button type="submit" variant="secondary" disabled={isAdding || !newKey.trim() || !newValue.trim()}>
-                <Plus />
-                Adicionar
-              </Button>
-            </form>
-          </CardContent>
-        </Card>
+                )}
+                <form
+                  className="flex flex-col sm:flex-row gap-2 mt-4 pt-4 border-t border-border/50"
+                  onSubmit={async (event) => {
+                    event.preventDefault();
+                    if (!newKey.trim() || !newValue.trim()) return;
+                    setIsAdding(true);
+                    const result = isNameField(newKey.trim()) ? await rename(newValue) : await saveValue(newKey, newValue);
+                    setIsAdding(false);
+                    if (result.ok) {
+                      setNewKey("");
+                      setNewValue("");
+                      toast.success("Campo salvo.");
+                    } else {
+                      toast.error(result.error);
+                    }
+                  }}
+                >
+                  <Input
+                    ref={newKeyRef}
+                    value={newKey}
+                    onChange={(event) => setNewKey(event.target.value)}
+                    placeholder="Campo (ex.: CPF)"
+                    aria-label="Nome do novo campo"
+                    maxLength={255}
+                    className="sm:w-2/5"
+                  />
+                  <Input
+                    value={newValue}
+                    onChange={(event) => setNewValue(event.target.value)}
+                    placeholder="Valor"
+                    aria-label="Valor do novo campo"
+                    className="flex-1"
+                  />
+                  <Button type="submit" variant="secondary" disabled={isAdding || !newKey.trim() || !newValue.trim()}>
+                    <Plus />
+                    Adicionar
+                  </Button>
+                </form>
+              </CardContent>
+            </Card>
+          )}
+        </div>
       )}
 
       <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
@@ -377,4 +462,8 @@ export function CadastrosViewer({
       </AlertDialog>
     </div>
   );
+}
+
+function isNameField(fieldKey: string): boolean {
+  return fieldKey.toUpperCase() === "NOME";
 }

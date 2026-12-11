@@ -97,3 +97,70 @@ export async function runWithToast(action: () => Promise<SaveResult>, fallback =
   }
   return true;
 }
+
+/**
+ * Like EditableCell, but the text wraps and the box grows with it: for sentences that don't
+ * fit one line. Saves on blur or Enter (one paragraph, no line breaks); Esc reverts.
+ */
+export function EditableText({
+  value,
+  onSave,
+  className,
+  ...props
+}: {
+  value: string;
+  onSave: (next: string) => Promise<SaveResult>;
+} & Omit<React.ComponentProps<"textarea">, "value" | "defaultValue" | "onBlur">) {
+  return <EditableTextInner key={value} value={value} onSave={onSave} className={className} {...props} />;
+}
+
+function EditableTextInner({
+  value,
+  onSave,
+  className,
+  ...props
+}: {
+  value: string;
+  onSave: (next: string) => Promise<SaveResult>;
+} & Omit<React.ComponentProps<"textarea">, "value" | "defaultValue" | "onBlur">) {
+  const [saving, setSaving] = useState(false);
+
+  return (
+    <textarea
+      defaultValue={value}
+      disabled={saving}
+      rows={1}
+      onKeyDown={(event) => {
+        if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+          event.preventDefault();
+          event.currentTarget.blur();
+        }
+        if (event.key === "Escape") {
+          event.currentTarget.value = value;
+          event.currentTarget.blur();
+        }
+      }}
+      onBlur={async (event) => {
+        const textarea = event.currentTarget;
+        const next = textarea.value.replace(/\s*\r?\n\s*/g, " ").trim();
+        if (next === value) {
+          textarea.value = value;
+          return;
+        }
+        setSaving(true);
+        const result = await onSave(next);
+        setSaving(false);
+        if (!result.ok) {
+          toast.error(result.error ?? "Não foi possível salvar.");
+          textarea.value = value;
+        }
+      }}
+      className={cn(
+        "field-sizing-content min-w-0 resize-none rounded-md border border-transparent bg-transparent px-2 py-1 outline-none transition-colors",
+        "hover:border-border focus:border-ring focus:bg-background focus:ring-3 focus:ring-ring/30 disabled:opacity-60",
+        className
+      )}
+      {...props}
+    />
+  );
+}

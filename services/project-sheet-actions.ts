@@ -8,6 +8,7 @@ import { encryptBuffer, encryptFieldValue } from "@/lib/field-encryption";
 import { parseAmountToCents } from "@/lib/money";
 import { isIsoDate } from "@/lib/project-deadlines";
 import { fileTooLargeMessage, MAX_PROJECT_FILE_BYTES } from "@/lib/project-files";
+import { MAX_GOAL_LENGTH, splitGoals } from "@/lib/project-goals";
 import { requireOwnedProject } from "@/lib/project-guard";
 import { MAX_AMOUNT_CENTS } from "@/lib/projects";
 import { makeR2Pointer, uploadProjectFileToR2 } from "@/lib/r2";
@@ -207,14 +208,26 @@ export async function deleteMilestoneAction(projectId: string, milestoneId: stri
 
 /* ---------- Objetivos e metas ---------- */
 
-export async function addGoalAction(projectId: string, rawText: string): Promise<ActionResult> {
-  return runProjectAction("addGoal", async () => {
+/** One goal per line of `rawText` (list markers dropped), added in that order. */
+export async function addGoalsAction(projectId: string, rawText: string): Promise<ActionResult<{ count: number }>> {
+  return runProjectAction("addGoals", async () => {
     const { project } = await requireOwnedProject(projectId);
-    const text = requireText(rawText, "Objetivo ou meta", 500);
+    const texts = splitGoals(typeof rawText === "string" ? rawText : "").map((text) =>
+      requireText(text, "Objetivo ou meta", MAX_GOAL_LENGTH)
+    );
+    if (texts.length === 0) throw new ProjectError("Escreva ao menos um objetivo ou meta.");
+
     const existing = await db.$count(projectGoals, eq(projectGoals.projectId, project.id));
-    if (existing >= MAX_GOALS_PER_PROJECT) throw new ProjectError(`Um projeto pode ter no máximo ${MAX_GOALS_PER_PROJECT} objetivos e metas.`);
-    await db.insert(projectGoals).values({ projectId: project.id, text: encryptFieldValue(text) });
-    return null;
+    if (existing + texts.length > MAX_GOALS_PER_PROJECT) {
+      throw new ProjectError(`Um projeto pode ter no máximo ${MAX_GOALS_PER_PROJECT} objetivos e metas.`);
+    }
+
+    // The list is ordered by creation: a millisecond apart keeps the pasted order
+    const base = Date.now();
+    await db.insert(projectGoals).values(
+      texts.map((text, index) => ({ projectId: project.id, text: encryptFieldValue(text), createdAt: new Date(base + index) }))
+    );
+    return { count: texts.length };
   });
 }
 
@@ -226,7 +239,7 @@ export async function updateGoalAction(
   return runProjectAction("updateGoal", async () => {
     const { project } = await requireOwnedProject(projectId);
     const update: Partial<typeof projectGoals.$inferInsert> = {};
-    if (change.text !== undefined) update.text = encryptFieldValue(requireText(change.text, "Objetivo ou meta", 500));
+    if (change.text !== undefined) update.text = encryptFieldValue(requireText(change.text, "Objetivo ou meta", MAX_GOAL_LENGTH));
     if (change.done !== undefined) update.doneAt = change.done ? new Date() : null;
     if (Object.keys(update).length === 0) return null;
 

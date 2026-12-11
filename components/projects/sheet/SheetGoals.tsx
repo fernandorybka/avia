@@ -1,14 +1,16 @@
 "use client";
 
 import { useOptimistic, useState, useTransition } from "react";
+import { toast } from "sonner";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { ConfirmDeleteButton, EditableCell } from "@/components/shared/editable";
+import { Textarea } from "@/components/ui/textarea";
+import { ConfirmDeleteButton } from "@/components/shared/editable";
 import { cn } from "@/lib/utils";
-import { addGoalAction, deleteGoalAction, updateGoalAction } from "@/services/project-sheet-actions";
+import { addGoalsAction, deleteGoalAction, updateGoalAction } from "@/services/project-sheet-actions";
+import { MAX_GOAL_LENGTH, splitGoals } from "@/lib/project-goals";
 import type { GoalView } from "@/services/project-sheet-services";
-import { FIELD_INPUT, SheetSection, runWithToast } from "./shared";
+import { EditableText, SheetSection, runWithToast } from "./shared";
 
 export function SheetGoals({ projectId, goals }: { projectId: string; goals: GoalView[] }) {
   // Ticking shows at once; the server's order (done ones last) arrives with the refresh
@@ -34,12 +36,12 @@ export function SheetGoals({ projectId, goals }: { projectId: string; goals: Goa
       {optimisticGoals.length > 0 && (
         <ul className="space-y-1">
           {optimisticGoals.map((goal) => (
-            <li key={goal.id} className="flex items-center gap-2">
+            <li key={goal.id} className="flex items-start gap-2">
               <input
                 type="checkbox"
                 checked={goal.done}
                 aria-label={goal.done ? `Reabrir: ${goal.text}` : `Concluir: ${goal.text}`}
-                className="size-4 shrink-0 accent-primary"
+                className="mt-2 size-4 shrink-0 accent-primary"
                 onChange={(event) => {
                   const done = event.target.checked;
                   startTransition(async () => {
@@ -48,10 +50,10 @@ export function SheetGoals({ projectId, goals }: { projectId: string; goals: Goa
                   });
                 }}
               />
-              <EditableCell
+              <EditableText
                 value={goal.text}
                 aria-label="Texto do objetivo ou meta"
-                maxLength={500}
+                maxLength={MAX_GOAL_LENGTH}
                 className={cn("flex-1 text-sm", goal.done && "text-muted-foreground line-through")}
                 onSave={(text) => updateGoalAction(projectId, goal.id, { text })}
               />
@@ -72,30 +74,53 @@ export function SheetGoals({ projectId, goals }: { projectId: string; goals: Goa
 function NewGoalForm({ projectId }: { projectId: string }) {
   const [text, setText] = useState("");
   const [saving, setSaving] = useState(false);
+  const count = splitGoals(text).length;
+
+  const submit = async () => {
+    if (count === 0 || saving) return;
+    setSaving(true);
+    const result = await addGoalsAction(projectId, text).catch(() => null);
+    setSaving(false);
+    if (!result?.ok) {
+      toast.error(result?.error ?? "Não foi possível salvar.");
+      return;
+    }
+    setText("");
+    if (result.data.count > 1) toast.success(`${result.data.count} objetivos e metas adicionados.`);
+  };
 
   return (
     <form
-      className="flex gap-2"
-      onSubmit={async (event) => {
+      className="space-y-2"
+      onSubmit={(event) => {
         event.preventDefault();
-        setSaving(true);
-        const ok = await runWithToast(() => addGoalAction(projectId, text));
-        setSaving(false);
-        if (ok) setText("");
+        submit();
       }}
     >
-      <Input
-        value={text}
-        onChange={(event) => setText(event.target.value)}
-        aria-label="Novo objetivo ou meta"
-        placeholder="Ex.: Realizar 10 apresentações gratuitas"
-        maxLength={500}
-        className={FIELD_INPUT}
-      />
-      <Button type="submit" variant="outline" disabled={saving || !text.trim()}>
-        <Plus />
-        Adicionar
-      </Button>
+      <div className="flex items-start gap-2">
+        <Textarea
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+          onKeyDown={(event) => {
+            // Enter adds, Shift+Enter breaks the line (pasting a list keeps its lines)
+            if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+              event.preventDefault();
+              submit();
+            }
+          }}
+          aria-label="Novos objetivos e metas, um por linha"
+          placeholder="Ex.: Realizar 10 apresentações gratuitas"
+          rows={1}
+          className="min-h-9 max-h-60 py-1.5 text-sm"
+        />
+        <Button type="submit" variant="outline" disabled={saving || count === 0} className="shrink-0">
+          <Plus />
+          {count > 1 ? `Adicionar ${count}` : "Adicionar"}
+        </Button>
+      </div>
+      <p className="text-xs text-muted-foreground">
+        Cole uma lista para adicionar vários de uma vez: cada linha vira um item. Tracinhos e bolinhas no começo são ignorados.
+      </p>
     </form>
   );
 }

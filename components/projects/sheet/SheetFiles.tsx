@@ -2,10 +2,11 @@
 
 import { useId, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Download, FileText, Paperclip, Upload } from "lucide-react";
+import { Download, FileText, FileUp, Paperclip, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ConfirmDeleteButton, EditableCell } from "@/components/shared/editable";
+import { cn } from "@/lib/utils";
 import { fileTooLargeMessage, formatFileSize, MAX_PROJECT_FILE_BYTES } from "@/lib/project-files";
 import { deleteProjectFileAction, renameProjectFileAction, uploadProjectFileAction } from "@/services/project-sheet-actions";
 import type { ProjectFileView } from "@/services/project-sheet-services";
@@ -58,6 +59,7 @@ function UploadForm({ projectId }: { projectId: string }) {
   const [file, setFile] = useState<File | null>(null);
   const [name, setName] = useState("");
   const [saving, setSaving] = useState(false);
+  const [dragging, setDragging] = useState(false);
 
   const reset = () => {
     setFile(null);
@@ -65,9 +67,39 @@ function UploadForm({ projectId }: { projectId: string }) {
     if (fileInput.current) fileInput.current.value = "";
   };
 
+  /** From the picker or a drop: too large is refused at once, before anything is sent. */
+  const pick = (chosen: File | null) => {
+    if (!chosen) return;
+    if (chosen.size > MAX_PROJECT_FILE_BYTES) {
+      toast.error(fileTooLargeMessage(chosen.size));
+      reset();
+      return;
+    }
+    setFile(chosen);
+    // Suggest the file's own name; anything typed first is kept
+    if (!name.trim()) setName(nameFromFilename(chosen.name));
+  };
+
   return (
     <form
-      className="flex flex-wrap items-end gap-2"
+      onDragOver={(event) => {
+        if (saving || !event.dataTransfer.types.includes("Files")) return;
+        event.preventDefault();
+        setDragging(true);
+      }}
+      onDragLeave={(event) => {
+        // Moving over a child fires dragleave on the form too: only leaving the form counts
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false);
+      }}
+      onDrop={(event) => {
+        event.preventDefault();
+        setDragging(false);
+        if (!saving) pick(event.dataTransfer.files?.[0] ?? null);
+      }}
+      className={cn(
+        "flex flex-wrap items-end gap-2 rounded-xl border-2 border-dashed p-3 transition-colors",
+        dragging ? "border-primary bg-primary/5" : "border-border"
+      )}
       onSubmit={async (event) => {
         event.preventDefault();
         if (!file) return;
@@ -89,25 +121,15 @@ function UploadForm({ projectId }: { projectId: string }) {
         type="file"
         className="sr-only"
         tabIndex={-1}
-        onChange={(event) => {
-          const chosen = event.target.files?.[0] ?? null;
-          if (chosen && chosen.size > MAX_PROJECT_FILE_BYTES) {
-            toast.error(fileTooLargeMessage(chosen.size));
-            reset();
-            return;
-          }
-          setFile(chosen);
-          // Suggest the file's own name; anything typed first is kept
-          if (chosen && !name.trim()) setName(nameFromFilename(chosen.name));
-        }}
+        onChange={(event) => pick(event.target.files?.[0] ?? null)}
       />
-      <Button type="button" variant="outline" onClick={() => fileInput.current?.click()}>
-        <Paperclip />
-        {file ? "Trocar arquivo" : "Escolher arquivo"}
-      </Button>
 
-      {file && (
+      {file ? (
         <>
+          <Button type="button" variant="outline" onClick={() => fileInput.current?.click()} disabled={saving}>
+            <Paperclip />
+            Trocar arquivo
+          </Button>
           <div className="min-w-48 flex-1">
             <label htmlFor={`${id}-name`} className="mb-1.5 block text-xs font-medium text-muted-foreground">
               Nome · {formatFileSize(file.size)}
@@ -130,6 +152,17 @@ function UploadForm({ projectId }: { projectId: string }) {
             Cancelar
           </Button>
         </>
+      ) : (
+        <div className="flex w-full flex-wrap items-center justify-center gap-x-3 gap-y-2 py-2 text-sm text-muted-foreground">
+          <FileUp className="size-5" aria-hidden />
+          <span>{dragging ? "Solte para anexar" : "Arraste um arquivo aqui ou"}</span>
+          {!dragging && (
+            <Button type="button" variant="outline" size="sm" onClick={() => fileInput.current?.click()}>
+              <Paperclip />
+              Escolher arquivo
+            </Button>
+          )}
+        </div>
       )}
     </form>
   );

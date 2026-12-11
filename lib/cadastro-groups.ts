@@ -1,4 +1,4 @@
-export const NO_GROUP_LABEL = "Sem nível";
+export const NO_GROUP_LABEL = "Sem agrupamento";
 
 export type GroupedItem = {
   id: string;

@@ -24,7 +24,7 @@ const FAVORITE_SOURCES: Record<FavoriteKind, { load: (userId: string, ids: strin
         .select({ id: templates.id, name: templates.name, slug: templates.slug })
         .from(templates)
         .where(and(inArray(templates.id, validIds), eq(templates.userId, userId)));
-      return new Map(rows.map((row) => [row.id, { title: row.name, href: `/modelo/${row.slug}` }]));
+      return new Map(rows.map((row) => [row.id, { title: row.name, href: `/documentos/${row.slug}` }]));
     },
   },
 

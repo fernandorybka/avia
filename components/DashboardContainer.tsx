@@ -32,7 +32,7 @@ interface DashboardContainerProps {
 
 const LIST_ANCHOR = "lista-modelos";
 
-/** Builds the /modelos URL for a filter + page, leaving out defaults so URLs stay short. */
+/** Builds the /documentos URL for a filter + page, leaving out defaults so URLs stay short. */
 function modelosHref(pathname: string, tags: string[], page: number, anchor = false) {
   const params = new URLSearchParams();
   tags.forEach((tag) => params.append("etiqueta", tag));

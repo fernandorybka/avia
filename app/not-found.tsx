@@ -35,9 +35,9 @@ export default function NotFound() {
 
           <div className="mt-7 flex flex-wrap gap-3">
             <Button asChild size="lg">
-              <Link href="/modelos">
+              <Link href="/documentos">
                 <Home className="size-4" />
-                Voltar para modelos
+                Voltar para documentos
               </Link>
             </Button>
             <Button asChild size="lg" variant="outline">

@@ -41,9 +41,11 @@ export default function GlobalErrorPage({ error }: GlobalErrorPageProps) {
                 Recarregar pagina
               </Button>
               <Button asChild size="lg" variant="outline">
-                <a href="/modelos">
+                {/* A full page load on purpose: the root layout itself failed, so client navigation can't be trusted */}
+                {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+                <a href="/documentos">
                   <Home className="size-4" />
-                  Voltar para modelos
+                  Voltar para documentos
                 </a>
               </Button>
             </div>

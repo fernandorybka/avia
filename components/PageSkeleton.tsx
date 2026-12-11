@@ -1,7 +1,7 @@
 import { LoadingRegion, Skeleton, SkeletonText } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
-// Placeholders for the full-page routes (admin, cadastros, modelo), used by their loading.tsx files.
+// Placeholders for the full-page routes (admin, pessoas, documentos), used by their loading.tsx files.
 // Each draws the same frame, width and heading as its page so nothing jumps when the content arrives.
 
 const WIDTHS = { "4xl": "max-w-4xl", "6xl": "max-w-6xl" } as const;
@@ -145,7 +145,7 @@ export function AdminBatchSkeleton() {
   );
 }
 
-/** Pessoas & Dados: record picker above the selected record's card. */
+/** Pessoas: record picker above the selected record's card. */
 export function CadastrosSkeleton() {
   return (
     <PageFrame width="6xl">
@@ -180,6 +180,9 @@ export function CadastrosSkeleton() {
 export function TemplateFormSkeleton() {
   return (
     <PageFrame heading={false}>
+      <div className="mx-auto mb-4 w-full max-w-2xl">
+        <SkeletonText size="sm" className="w-20" />
+      </div>
       <div className="mx-auto w-full max-w-2xl overflow-hidden rounded-xl bg-card shadow-lg ring-1 ring-foreground/10">
         <div className="space-y-2 border-b bg-muted/50 px-4 py-4">
           <SkeletonText size="2xl" className="w-64 max-w-full" />

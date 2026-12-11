@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
-import { Settings2, PackageOpen, FolderTree, Layers, Shirt, Users, type LucideIcon } from "lucide-react";
+import { Settings2, PackageOpen, FolderTree, Layers, Users, type LucideIcon } from "lucide-react";
 import { getCurrentUserPermissions } from "@/lib/authz";
 import { ADMIN_AREA_PERMISSIONS, type Permission } from "@/lib/permissions";
 import { Button } from "@/components/ui/button";
@@ -15,13 +15,6 @@ const cards: AdminCard[] = [
     href: "/admin/usuarios",
     icon: Users,
     permission: "users:manage",
-  },
-  {
-    title: "Lojinha",
-    description: "Registre vendas de camisas e acompanhe o estoque.",
-    href: "/merch",
-    icon: Shirt,
-    permission: "merch:sell",
   },
   {
     title: "Modelos Prontos",

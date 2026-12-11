@@ -15,6 +15,15 @@ const nextConfig: NextConfig = {
       bodySizeLimit: "3mb",
     },
   },
+  async redirects() {
+    return [
+      // The document generator used to be called "Modelos": keep old links and favorites working
+      { source: "/modelos", destination: "/documentos", permanent: true },
+      { source: "/modelo/:slug", destination: "/documentos/:slug", permanent: true },
+      // "Cadastros" became "Pessoas"
+      { source: "/cadastros", destination: "/pessoas", permanent: true },
+    ];
+  },
   async headers() {
     return [
       {

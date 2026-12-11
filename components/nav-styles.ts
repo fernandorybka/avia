@@ -5,3 +5,6 @@ export const navItemClass =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring " +
   "after:absolute after:inset-x-3 after:bottom-0.5 after:h-0.5 after:origin-center after:scale-x-0 after:rounded-full " +
   "after:bg-primary after:transition-transform after:duration-200 hover:after:scale-x-100";
+
+/** Added to navItemClass on the area the person is in: the hover look, kept on. */
+export const navItemActiveClass = "bg-primary/10 text-primary after:scale-x-100";

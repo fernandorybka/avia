@@ -45,7 +45,7 @@ export default function ErrorPage({ error, reset }: ErrorPageProps) {
               Tentar de novo
             </Button>
             <Button asChild size="lg" variant="outline">
-              <Link href="/modelos">
+              <Link href="/documentos">
                 <Wrench className="size-4" />
                 Ir para uma area segura
               </Link>

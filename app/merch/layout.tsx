@@ -16,7 +16,7 @@ export default function MerchLayout({ children }: { children: React.ReactNode })
             <div className="w-11 h-11 bg-primary/10 rounded-xl flex items-center justify-center text-primary">
               <Shirt className="w-5 h-5" />
             </div>
-            <h1 className="text-2xl font-bold tracking-tight text-foreground">Lojinha Miçanga</h1>
+            <h1 className="text-2xl font-bold tracking-tight text-foreground">Lojinha</h1>
           </div>
           <Suspense fallback={<MerchRouteSkeleton />}>
             <MerchAccessGate>{children}</MerchAccessGate>

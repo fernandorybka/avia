@@ -43,19 +43,19 @@ function requireUuid(value: unknown, notFoundMessage: string): string {
 }
 
 async function requireOwnedGeneration(rawGenerationId: unknown, userId: string): Promise<string> {
-  const generationId = requireUuid(rawGenerationId, "Cadastro não encontrado.");
+  const generationId = requireUuid(rawGenerationId, "Cadastro da pessoa não encontrado.");
   const [generation] = await db
     .select({ id: documentGenerations.id })
     .from(documentGenerations)
     .where(and(eq(documentGenerations.id, generationId), eq(documentGenerations.userId, userId)))
     .limit(1);
-  if (!generation) throw new UserFacingError("Cadastro não encontrado.");
+  if (!generation) throw new UserFacingError("Cadastro da pessoa não encontrado.");
   return generation.id;
 }
 
 function refreshCadastros(userId: string) {
   updateTag(`cadastros-${userId}`);
-  revalidatePath("/cadastros");
+  revalidatePath("/pessoas");
 }
 
 /* ---------- Templates ---------- */
@@ -139,9 +139,9 @@ export async function uploadTemplateAction(formData: FormData): Promise<ActionRe
 
   // Outside runAction: redirect() works by throwing
   updateTag(`templates-${userId}`);
-  revalidatePath("/modelos");
-  revalidatePath("/cadastros");
-  redirect(`/modelo/${slug}`);
+  revalidatePath("/documentos");
+  revalidatePath("/pessoas");
+  redirect(`/documentos/${slug}`);
 }
 
 export async function deleteTemplateAction(templateId: string): Promise<ActionResult> {
@@ -165,8 +165,8 @@ export async function deleteTemplateAction(templateId: string): Promise<ActionRe
     }
 
     updateTag(`templates-${userId}`);
-    revalidatePath("/modelos");
-    revalidatePath("/cadastros");
+    revalidatePath("/documentos");
+    revalidatePath("/pessoas");
     return null;
   });
 }
@@ -184,7 +184,7 @@ export async function createGenerationAction(
     const userId = await requireUserId();
 
     const generationName = sanitizeText(rawGenerationName, 255);
-    if (!generationName) throw new UserFacingError("O nome do cadastro é inválido.");
+    if (!generationName) throw new UserFacingError("O nome da pessoa é inválido.");
     if (!values || typeof values !== "object") throw new UserFacingError("Preencha os campos.");
 
     const sanitizedValues = sanitizeRecord(values);
@@ -221,7 +221,7 @@ export async function createGenerationAction(
     }));
 
     refreshCadastros(userId);
-    revalidatePath("/modelo/[slug]", "page");
+    revalidatePath("/documentos/[slug]", "page");
     return { generationId: generation.id };
   });
 }
@@ -251,14 +251,14 @@ export async function updateGenerationGroupAction(
 ): Promise<ActionResult<{ groupName: string | null }>> {
   return runAction(SCOPE, "updateGenerationGroup", async () => {
     const userId = await requireUserId();
-    const id = requireUuid(generationId, "Cadastro não encontrado.");
+    const id = requireUuid(generationId, "Cadastro da pessoa não encontrado.");
     const groupName = normalizeGroupName(sanitizeText(rawGroupName ?? "", 255));
 
     const updated = await db.update(documentGenerations)
       .set({ groupName })
       .where(and(eq(documentGenerations.id, id), eq(documentGenerations.userId, userId)))
       .returning({ id: documentGenerations.id });
-    if (updated.length === 0) throw new UserFacingError("Cadastro não encontrado.");
+    if (updated.length === 0) throw new UserFacingError("Cadastro da pessoa não encontrado.");
 
     refreshCadastros(userId);
     return { groupName };
@@ -294,7 +294,7 @@ export async function updateGroupOrderAction(rawGroupNames: string[]): Promise<A
 export async function deleteGenerationAction(generationId: string): Promise<ActionResult> {
   return runAction(SCOPE, "deleteGeneration", async () => {
     const userId = await requireUserId();
-    const id = requireUuid(generationId, "Cadastro não encontrado.");
+    const id = requireUuid(generationId, "Cadastro da pessoa não encontrado.");
 
     await db.delete(documentGenerations).where(and(
       eq(documentGenerations.id, id),

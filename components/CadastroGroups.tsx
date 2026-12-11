@@ -105,7 +105,7 @@ export function GroupPicker({ value, onChange, groupNames, disabled, id }: Group
       <PopoverContent className="w-(--radix-popover-trigger-width) p-0" align="start">
         <Command>
           <CommandInput
-            placeholder="Buscar ou criar nível..."
+            placeholder="Buscar ou criar agrupamento..."
             value={inputValue}
             autoComplete="off"
             onValueChange={setInputValue}
@@ -117,7 +117,7 @@ export function GroupPicker({ value, onChange, groupNames, disabled, id }: Group
             }}
           />
           <CommandList>
-            {!canCreate && <CommandEmpty>Nenhum nível encontrado.</CommandEmpty>}
+            {!canCreate && <CommandEmpty>Nenhum agrupamento encontrado.</CommandEmpty>}
             <CommandGroup>
               <CommandItem value={`__none__ ${NO_GROUP_LABEL}`} onSelect={() => select(null)}>
                 <Check className={cn("mr-2 h-4 w-4", value === null ? "opacity-100" : "opacity-0")} />
@@ -175,7 +175,7 @@ export function GroupOrderEditor({ groupNames, onChange, disabled }: GroupOrderE
       onDragEnd={handleDragEnd}
       accessibility={{
         screenReaderInstructions: {
-          draggable: "Pressione espaço para pegar o nível, use as setas para mover e espaço de novo para soltar.",
+          draggable: "Pressione espaço para pegar o agrupamento, use as setas para mover e espaço de novo para soltar.",
         },
       }}
     >

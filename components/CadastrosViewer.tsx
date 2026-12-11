@@ -75,7 +75,7 @@ export function CadastrosViewer({
     const result = await updateGroupOrderAction(nextOrder).catch(() => null);
     if (!result?.ok) {
       setGroupOrder(previous);
-      toast.error(result?.error ?? "Erro ao salvar a ordem dos níveis.");
+      toast.error(result?.error ?? "Erro ao salvar a ordem dos agrupamentos.");
     }
   };
 
@@ -90,9 +90,9 @@ export function CadastrosViewer({
         return;
       }
       setGenerations(prev => prev.map(g => g.id === selectedId ? { ...g, groupName: result.data.groupName } : g));
-      toast.success("Nível atualizado.");
+      toast.success("Agrupamento atualizado.");
     } catch (error) {
-      toast.error("Erro ao alterar o nível.");
+      toast.error("Erro ao alterar o agrupamento.");
       console.error(error);
     } finally {
       setIsSavingGroup(false);
@@ -110,7 +110,7 @@ export function CadastrosViewer({
         toast.error(result.error);
         return;
       }
-      toast.success("Perfil excluído com sucesso.");
+      toast.success("Cadastro da pessoa excluído.");
       
       const newGenerations = generations.filter(g => g.id !== selectedId);
       setGenerations(newGenerations);
@@ -123,7 +123,7 @@ export function CadastrosViewer({
       setSelectedId(groupCadastros(newGenerations, groupOrder)[0]?.items[0]?.id || "");
       setShowDeleteDialog(false);
     } catch (error) {
-      toast.error("Erro ao excluir perfil.");
+      toast.error("Erro ao excluir o cadastro da pessoa.");
       console.error(error);
     } finally {
       setIsDeleting(false);
@@ -148,7 +148,7 @@ export function CadastrosViewer({
   /** Creates or updates a field of the selected cadastro; existing fields are overwritten. */
   const saveValue = async (fieldKey: string, fieldValue: string): Promise<{ ok: boolean; error?: string }> => {
     const generationId = selectedId;
-    if (!generationId) return { ok: false, error: "Nenhum registro selecionado." };
+    if (!generationId) return { ok: false, error: "Nenhuma pessoa selecionada." };
     try {
       const result = await upsertGenerationValueAction(generationId, fieldKey, fieldValue);
       if (!result.ok) return result;
@@ -206,7 +206,7 @@ export function CadastrosViewer({
   if (generations.length === 0) {
     return (
       <div className="col-span-full py-16 text-center bg-card rounded-xl border border-border max-w-2xl mx-auto">
-        <p className="text-muted-foreground">Nenhum dado salvo. Crie documentos e marque &quot;Salvar&quot; para acumular perfis globais.</p>
+        <p className="text-muted-foreground">Nenhuma pessoa cadastrada ainda. Ao gerar um documento, os campos marcados como &quot;Salvar&quot; viram o cadastro da pessoa aqui.</p>
       </div>
     );
   }
@@ -216,11 +216,11 @@ export function CadastrosViewer({
       <div className="p-4 bg-muted/50 rounded-xl border border-border max-w-md mx-auto">
         <div className="space-y-2">
           <label htmlFor="profile-select" className="text-sm font-semibold text-foreground">
-            Selecione o Registro
+            Selecione a pessoa
           </label>
           <Select value={selectedId} onValueChange={setSelectedId}>
             <SelectTrigger id="profile-select" className="w-full bg-background">
-              <SelectValue placeholder="Selecione um registro" />
+              <SelectValue placeholder="Selecione uma pessoa" />
             </SelectTrigger>
             <SelectContent>
               <GroupedCadastroSelectItems items={generations} order={groupOrder} />
@@ -233,10 +233,10 @@ export function CadastrosViewer({
         <details className="p-4 bg-muted/50 rounded-xl border border-border max-w-md mx-auto">
           <summary className="text-sm font-semibold text-foreground cursor-pointer flex items-center gap-2">
             <ListOrdered className="w-4 h-4" />
-            Ordem dos níveis
+            Ordem dos agrupamentos
           </summary>
           <p className="text-xs text-muted-foreground mt-2 mb-3">
-            Define a ordem em que os níveis aparecem nas listas de cadastros.
+            Define a ordem em que os agrupamentos aparecem nas listas de pessoas.
           </p>
           <GroupOrderEditor groupNames={groupNames} onChange={changeGroupOrder} />
         </details>
@@ -261,7 +261,7 @@ export function CadastrosViewer({
                 className="text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
                 onClick={() => setShowDeleteDialog(true)}
                 disabled={isDeleting}
-                title="Excluir este cadastro permanentemente"
+                title="Excluir o cadastro desta pessoa"
               >
                 <Trash2 className="w-5 h-5" />
               </Button>
@@ -269,7 +269,7 @@ export function CadastrosViewer({
           <CardContent className="pt-4">
             <div className="space-y-2 mb-4 pb-4 border-b border-border/50">
               <label htmlFor="group-picker" className="text-sm font-semibold text-foreground">
-                Nível
+                Agrupamento
               </label>
               <GroupPicker
                 id="group-picker"
@@ -280,7 +280,7 @@ export function CadastrosViewer({
               />
             </div>
             {genValues.length === 0 ? (
-              <p className="text-sm text-muted-foreground italic text-center py-6">Nenhuma variável vinculada a este registro.</p>
+              <p className="text-sm text-muted-foreground italic text-center py-6">Nenhum campo salvo para esta pessoa.</p>
             ) : (
               <div className="space-y-2">
                 {genValues.map(v => (
@@ -356,7 +356,7 @@ export function CadastrosViewer({
           <AlertDialogHeader>
             <AlertDialogTitle>Você tem certeza absoluta?</AlertDialogTitle>
             <AlertDialogDescription>
-              Esta ação não pode ser desfeita. Isso excluirá permanentemente o perfil
+              Esta ação não pode ser desfeita. Isso excluirá permanentemente o cadastro da pessoa
               <strong> {selectedGen?.name}</strong> e todos os seus dados salvos do nosso banco de dados.
             </AlertDialogDescription>
           </AlertDialogHeader>

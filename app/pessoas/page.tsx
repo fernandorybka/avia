@@ -78,10 +78,10 @@ export default async function CadastrosPage() {
             </div>
             <div className="space-y-1">
               <h1 className="text-3xl font-bold tracking-tight text-foreground">
-                Pessoas & Dados
+                Pessoas
               </h1>
               <p className="text-muted-foreground">
-                Visão global de todos os dados e campos extraídos vinculados a cada nome.
+                Dados de pessoas físicas e jurídicas salvos ao gerar documentos, para não digitar de novo.
               </p>
             </div>
           </div>

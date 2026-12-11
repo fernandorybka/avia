@@ -150,7 +150,7 @@ export function TemplateForm({ templateId, templateName, placeholders: initialPl
   const onSubmit = async (data: FormData) => {
     const genName = data["NOME"] || data["nome"] || data["Nome"];
     if (!genName || typeof genName !== 'string' || !genName.trim()) {
-      alert("É necessário que exista e esteja preenchido um campo chamado 'NOME' no formulário para salvar o registro.");
+      alert("É necessário que exista e esteja preenchido um campo chamado 'NOME' no formulário para salvar o cadastro da pessoa.");
       return;
     }
     
@@ -241,14 +241,14 @@ export function TemplateForm({ templateId, templateName, placeholders: initialPl
           <div className="mb-8 p-4 bg-muted/50 rounded-xl border border-border">
             <div className="space-y-2">
               <Label htmlFor="profile-select" className="text-foreground font-semibold">
-                Carregar dados salvos
+                Carregar cadastro de pessoa
               </Label>
               <Select value={selectedProfile} onValueChange={setSelectedProfile}>
                 <SelectTrigger id="profile-select" className="w-full bg-background">
-                  <SelectValue placeholder="Selecione um registro" />
+                  <SelectValue placeholder="Selecione uma pessoa" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="new">-- Novo Preenchimento (Em branco) --</SelectItem>
+                  <SelectItem value="new">-- Em branco (novo cadastro de pessoa) --</SelectItem>
                   {pastGenerations.length > 0 && <SelectSeparator />}
                   <GroupedCadastroSelectItems items={pastGenerations} order={groupOrder} />
                 </SelectContent>
@@ -256,7 +256,7 @@ export function TemplateForm({ templateId, templateName, placeholders: initialPl
             </div>
             <div className="space-y-2 mt-4">
               <Label htmlFor="group-picker" className="text-foreground font-semibold">
-                Nível
+                Agrupamento
               </Label>
               <GroupPicker
                 id="group-picker"
@@ -265,7 +265,7 @@ export function TemplateForm({ templateId, templateName, placeholders: initialPl
                 groupNames={groupNames}
               />
               <p className="text-xs text-muted-foreground">
-                Grupo ao qual este cadastro pertence (ex.: um espetáculo ou um teatro). Salvo ao gerar o documento.
+                Agrupamento ao qual o cadastro desta pessoa pertence (ex.: um espetáculo ou um teatro). Salvo ao gerar o documento.
               </p>
             </div>
           </div>

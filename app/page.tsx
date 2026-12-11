@@ -67,6 +67,50 @@ async function HomeAreas() {
     <div className="space-y-8">
       <FavoritesSection favorites={favorites} />
 
+      <section aria-labelledby="home-paperwork" className="space-y-3">
+        <h2 id="home-paperwork" className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+          Papelada
+        </h2>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <AreaCard
+            icon={FileText}
+            title="Documentos"
+            description={
+              stats.templates > 0
+                ? "Seus modelos .docx, prontos para gerar documentos."
+                : "Envie um .docx com campos como ##NOME## e gere documentos em segundos."
+            }
+            stat={
+              stats.templates > 0
+                ? { value: String(stats.templates), label: plural(stats.templates, "modelo", "modelos") }
+                : undefined
+            }
+            actions={[{ href: "/documentos", label: stats.templates > 0 ? "Gerar documentos" : "Enviar primeiro modelo", primary: true }]}
+          />
+          <AreaCard
+            icon={Users}
+            title="Pessoas"
+            description={
+              stats.cadastros > 0
+                ? "Dados de pessoas físicas e jurídicas que preenchem seus documentos."
+                : "Guarde os dados de cada pessoa ou empresa para não digitar de novo."
+            }
+            stat={
+              stats.cadastros > 0
+                ? { value: String(stats.cadastros), label: plural(stats.cadastros, "pessoa", "pessoas") }
+                : undefined
+            }
+            actions={[{ href: "/pessoas", label: "Ver pessoas" }]}
+          />
+          <AreaCard
+            icon={PackageOpen}
+            title="Modelos Prontos"
+            description="Modelos de editais já preparados, para baixar e usar."
+            actions={[{ href: "/modelos-prontos", label: "Ver biblioteca" }]}
+          />
+        </div>
+      </section>
+
       {hasRoleAreas && (
         <section aria-labelledby="home-role-areas" className="space-y-3">
           <h2 id="home-role-areas" className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
@@ -119,61 +163,12 @@ async function HomeAreas() {
         </section>
       )}
 
-      <section aria-labelledby="home-documents" className="space-y-3">
-        <h2 id="home-documents" className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-          Documentos
-        </h2>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <AreaCard
-            icon={FileText}
-            title="Modelos"
-            description={
-              stats.templates > 0
-                ? "Seus modelos .docx, prontos para gerar documentos."
-                : "Envie um .docx com campos como ##NOME## e gere documentos em segundos."
-            }
-            stat={
-              stats.templates > 0
-                ? { value: String(stats.templates), label: plural(stats.templates, "modelo", "modelos") }
-                : undefined
-            }
-            actions={[{ href: "/modelos", label: stats.templates > 0 ? "Abrir modelos" : "Enviar primeiro modelo", primary: true }]}
-          />
-          <AreaCard
-            icon={Users}
-            title="Cadastros"
-            description={
-              stats.cadastros > 0
-                ? "Pessoas, shows e locais que preenchem seus modelos."
-                : "Guarde dados de pessoas, shows e locais para não digitar de novo."
-            }
-            stat={
-              stats.cadastros > 0
-                ? { value: String(stats.cadastros), label: plural(stats.cadastros, "cadastro", "cadastros") }
-                : undefined
-            }
-            actions={[{ href: "/cadastros", label: "Abrir cadastros" }]}
-          />
-          <AreaCard
-            icon={PackageOpen}
-            title="Modelos Prontos"
-            description="Modelos de editais já preparados, para baixar e usar."
-            actions={[{ href: "/modelos-prontos", label: "Ver biblioteca" }]}
-          />
-        </div>
-      </section>
-
       {(canManageUsers || canManageTemplates) && (
         <section aria-labelledby="home-admin" className="space-y-3">
           <h2 id="home-admin" className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
             Admin
           </h2>
-          <nav className="flex flex-wrap gap-2">
-            {canManageUsers && <AdminLink href="/admin/usuarios">Usuários e acessos</AdminLink>}
-            {canManageTemplates && <AdminLink href="/admin/modelos-prontos">Modelos Prontos</AdminLink>}
-            {canManageTemplates && <AdminLink href="/admin/modelos-prontos/lote">Publicação em lote</AdminLink>}
-            {canManageTemplates && <AdminLink href="/admin/modelos-prontos/categorias">Categorias</AdminLink>}
-          </nav>
+          <AdminLink href="/admin">Abrir painel admin</AdminLink>
         </section>
       )}
 
@@ -192,7 +187,7 @@ function AdminLink({ href, children }: { href: string; children: React.ReactNode
   return (
     <Link
       href={href}
-      className="rounded-lg border bg-card px-3 py-2 text-sm font-medium text-foreground transition-colors hover:border-primary/40 hover:bg-primary/10"
+      className="inline-flex rounded-lg border bg-card px-3 py-2 text-sm font-medium text-foreground transition-colors hover:border-primary/40 hover:bg-primary/10"
     >
       {children}
     </Link>

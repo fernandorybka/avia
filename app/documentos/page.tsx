@@ -10,6 +10,7 @@ import { DashboardContainer } from "@/components/DashboardContainer";
 import { getTagColors, getTemplateWithDetails } from "@/services/template-services";
 import { FileText, PackageOpen } from "lucide-react";
 import { WorkflowInfographic } from "@/components/WorkflowInfographic";
+import { TemplatesHowTo } from "@/components/TemplatesHowTo";
 import { Button } from "@/components/ui/button";
 import { paginate, parseListParam, parsePageParam, TEMPLATES_PER_PAGE } from "@/lib/pagination";
 
@@ -65,16 +66,49 @@ async function DashboardContent({ searchParams }: { searchParams: Promise<Modelo
     Promise.all(currentPage.items.map(template => getTemplateWithDetails(template.slug, userId)))
   );
 
+  // The walkthrough is for a first visit; once there are models, the list comes first
+  const isFirstVisit = allTemplates.length === 0;
+
   return (
-    <DashboardContainer 
-      initialTemplates={currentPage.items}
-      allAvailableTags={allAvailableTags}
-      selectedTags={selectedTags}
-      page={currentPage.page}
-      totalPages={currentPage.totalPages}
-      totalTemplates={currentPage.totalItems}
-      tagColors={tagColors}
-    />
+    <div className="space-y-8">
+      {isFirstVisit ? <GettingStarted /> : <TemplatesHowTo />}
+      <DashboardContainer
+        initialTemplates={currentPage.items}
+        allAvailableTags={allAvailableTags}
+        selectedTags={selectedTags}
+        page={currentPage.page}
+        totalPages={currentPage.totalPages}
+        totalTemplates={currentPage.totalItems}
+        tagColors={tagColors}
+      />
+    </div>
+  );
+}
+
+/** Shown while the person has no models: where ready-made ones are, and how to make one. */
+function GettingStarted() {
+  return (
+    <>
+      <section className="rounded-xl border border-primary/20 bg-primary/5 p-5 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div className="space-y-1">
+          <p className="text-sm font-semibold text-foreground flex items-center gap-2">
+            <PackageOpen className="w-4 h-4 text-primary" />
+            Quer ganhar tempo?
+          </p>
+          <p className="text-sm text-muted-foreground">
+            Antes de criar um modelo do zero, veja se ele já está disponível em <strong>Modelos Prontos</strong>.
+          </p>
+        </div>
+        <Link href="/modelos-prontos" className="shrink-0">
+          <Button>
+            <PackageOpen className="w-4 h-4" />
+            Ver Modelos Prontos
+          </Button>
+        </Link>
+      </section>
+
+      <WorkflowInfographic />
+    </>
   );
 }
 
@@ -90,33 +124,13 @@ export default function ModelosPage({ searchParams }: { searchParams: Promise<Mo
             </div>
             <div className="space-y-1">
               <h1 className="text-3xl font-bold tracking-tight text-foreground">
-                Modelos
+                Documentos
               </h1>
               <p className="text-muted-foreground">
-                Geração de documentos a partir de modelos pré-configurados.
+                Gere documentos a partir dos seus modelos .docx.
               </p>
             </div>
           </div>
-
-          <section className="rounded-xl border border-primary/20 bg-primary/5 p-5 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-            <div className="space-y-1">
-              <p className="text-sm font-semibold text-foreground flex items-center gap-2">
-                <PackageOpen className="w-4 h-4 text-primary" />
-                Quer ganhar tempo?
-              </p>
-              <p className="text-sm text-muted-foreground">
-                Antes de criar um modelo do zero, veja se ele já está disponível em <strong>Modelos Prontos</strong>.
-              </p>
-            </div>
-            <Link href="/modelos-prontos" className="shrink-0">
-              <Button>
-                <PackageOpen className="w-4 h-4" />
-                Ver Modelos Prontos
-              </Button>
-            </Link>
-          </section>
-
-          <WorkflowInfographic />
 
           <Suspense fallback={<div className="py-20 text-center text-muted-foreground">Carregando painel...</div>}>
             <DashboardContent searchParams={searchParams} />

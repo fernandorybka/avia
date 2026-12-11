@@ -27,7 +27,7 @@ const steps = [
   {
     number: "04",
     title: "Envie para o avia!",
-    description: 'Na página de Modelos, clique em "Enviar novo modelo", preencha o nome e selecione o arquivo .docx. O sistema detectará automaticamente todos os coringas.',
+    description: 'Em Documentos, clique em "Novo Modelo", preencha o nome e selecione o arquivo .docx. O sistema detectará automaticamente todos os coringas.',
   },
   {
     number: "05",
@@ -97,7 +97,7 @@ export default function AjudaPage() {
                     Ver Modelos Prontos
                   </Button>
                 </Link>
-                <Link href="/modelos" className="text-sm text-muted-foreground hover:text-foreground underline underline-offset-4">
+                <Link href="/documentos" className="text-sm text-muted-foreground hover:text-foreground underline underline-offset-4">
                   Prefiro criar meu próprio modelo
                 </Link>
               </div>
@@ -153,7 +153,7 @@ export default function AjudaPage() {
             <div className="space-y-1">
               <p className="font-semibold text-foreground">##NOME## é obrigatório em todo modelo</p>
               <p className="text-sm text-muted-foreground">
-                O campo <span className="font-mono font-bold text-primary">##NOME##</span> é usado como identificador da pessoa ao salvar um registro. O avia! o adiciona automaticamente a todos os modelos enviados, mesmo que você não o tenha incluído no documento.
+                O campo <span className="font-mono font-bold text-primary">##NOME##</span> é usado como identificador da pessoa ao salvar o cadastro da pessoa. O avia! o adiciona automaticamente a todos os modelos enviados, mesmo que você não o tenha incluído no documento.
               </p>
             </div>
           </div>
@@ -283,10 +283,10 @@ export default function AjudaPage() {
                   Ir para Modelos Prontos
                 </Button>
               </Link>
-              <Link href="/modelos">
+              <Link href="/documentos">
                 <Button size="lg" variant="outline" className="px-8 whitespace-nowrap">
                 <FileText className="mr-2 w-4 h-4" />
-                Ir para Modelos
+                Ir para Documentos
                 </Button>
               </Link>
             </div>

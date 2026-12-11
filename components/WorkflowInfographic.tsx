@@ -67,7 +67,7 @@ export function WorkflowInfographic() {
 
         <div className="mt-8 pt-6 border-t border-primary/5 flex justify-center text-sm">
           <Link
-            href="/ajuda"
+            href="/ajuda/modelos"
             className="flex items-center gap-2 text-muted-foreground hover:text-primary transition-colors group px-4 py-2 rounded-full hover:bg-primary/5 border border-transparent hover:border-primary/10"
           >
             <HelpCircle className="w-4 h-4" />

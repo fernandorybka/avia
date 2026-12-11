@@ -2,7 +2,7 @@ import "server-only";
 
 import { and, asc, eq, gte, inArray, isNotNull, lte, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { documentGenerations, projectFiles, projectGoals, projectMilestones, projects, templates } from "@/db/schema";
+import { documentGenerations, projectFiles, projectGoals, projectLinks, projectMilestones, projects, templates } from "@/db/schema";
 import { decryptFieldValue } from "@/lib/field-encryption";
 import { ALERT_WINDOW_DAYS, PAST_ALERT_DAYS, activeAlerts, projectDeadlines, sortAlerts, type DeadlineAlert } from "@/lib/project-deadlines";
 import { todayIso } from "@/lib/projects";
@@ -29,6 +29,7 @@ export type ProjectDetails = {
 export type MilestoneView = { id: string; name: string; date: string };
 export type GoalView = { id: string; text: string; done: boolean };
 export type ProjectFileView = { id: string; name: string; sizeBytes: number; createdAt: string };
+export type ProjectLinkView = { id: string; label: string; url: string };
 export type PersonOption = { id: string; name: string; groupName: string | null };
 
 export type ProjectSheetData = {
@@ -36,6 +37,7 @@ export type ProjectSheetData = {
   milestones: MilestoneView[];
   goals: GoalView[];
   files: ProjectFileView[];
+  links: ProjectLinkView[];
   people: PersonOption[];
   groupOrder: string[];
   tagSuggestions: string[];
@@ -71,7 +73,7 @@ async function ownerTags(ownerUserId: string): Promise<string[]> {
 }
 
 export async function getProjectSheetData(project: typeof projects.$inferSelect): Promise<ProjectSheetData> {
-  const [milestoneRows, goalRows, fileRows, people, groupOrder, tagSuggestions, tagColors] = await Promise.all([
+  const [milestoneRows, goalRows, fileRows, linkRows, people, groupOrder, tagSuggestions, tagColors] = await Promise.all([
     db
       .select({ id: projectMilestones.id, name: projectMilestones.name, date: projectMilestones.date })
       .from(projectMilestones)
@@ -87,6 +89,11 @@ export async function getProjectSheetData(project: typeof projects.$inferSelect)
       .from(projectFiles)
       .where(eq(projectFiles.projectId, project.id))
       .orderBy(asc(projectFiles.createdAt)),
+    db
+      .select()
+      .from(projectLinks)
+      .where(eq(projectLinks.projectId, project.id))
+      .orderBy(asc(projectLinks.createdAt)),
     db
       .select({ id: documentGenerations.id, name: documentGenerations.name, groupName: documentGenerations.groupName })
       .from(documentGenerations)
@@ -111,6 +118,7 @@ export async function getProjectSheetData(project: typeof projects.$inferSelect)
       sizeBytes: row.sizeBytes,
       createdAt: row.createdAt.toISOString(),
     })),
+    links: linkRows.map((row) => ({ id: row.id, label: decryptFieldValue(row.label), url: decryptFieldValue(row.url) })),
     people,
     groupOrder,
     tagSuggestions,

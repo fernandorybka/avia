@@ -410,6 +410,7 @@ function ProjectSheetSkeletonBody() {
       <div className="space-y-5">
         <SheetCardSkeleton title="Dados" rows={["w-full", "w-full", "w-full", "w-full"]} />
         <SheetCardSkeleton title="Arquivos" rows={["w-40"]} />
+        <SheetCardSkeleton title="Links" rows={["w-full"]} />
       </div>
       <div className="space-y-5">
         <SheetCardSkeleton title="Prazos" rows={["w-full", "w-3/4"]} />

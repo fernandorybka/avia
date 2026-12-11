@@ -178,6 +178,17 @@ export const projectGoals = pgTable("project_goals", {
   index("project_goals_project_id_idx").on(t.projectId),
 ]);
 
+// Any link the person wants at hand (drive folder, form, press kit...)
+export const projectLinks = pgTable("project_links", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  projectId: uuid("project_id").references(() => projects.id, { onDelete: "cascade" }).notNull(),
+  label: text("label").notNull(), // encrypted
+  url: text("url").notNull(), // encrypted: shared-drive links work as passwords
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [
+  index("project_links_project_id_idx").on(t.projectId),
+]);
+
 // Any file the person wants at hand, stored encrypted in R2
 export const projectFiles = pgTable("project_files", {
   id: uuid("id").primaryKey().defaultRandom(),

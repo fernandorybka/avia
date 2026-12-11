@@ -6,6 +6,7 @@ import { SheetDeadlines } from "./SheetDeadlines";
 import { SheetDetails } from "./SheetDetails";
 import { SheetFiles } from "./SheetFiles";
 import { SheetGoals } from "./SheetGoals";
+import { SheetLinks } from "./SheetLinks";
 
 export function ProjectSheet({ projectId, data }: { projectId: string; data: ProjectSheetData }) {
   return (
@@ -14,6 +15,7 @@ export function ProjectSheet({ projectId, data }: { projectId: string; data: Pro
         <div className="space-y-5">
           <SheetDetails projectId={projectId} data={data} />
           <SheetFiles projectId={projectId} files={data.files} />
+          <SheetLinks projectId={projectId} links={data.links} />
         </div>
         <div className="space-y-5">
           <SheetDeadlines projectId={projectId} data={data} />

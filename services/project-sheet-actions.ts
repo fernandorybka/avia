@@ -3,7 +3,7 @@
 import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db";
-import { documentGenerations, projectFiles, projectGoals, projectMilestones, projects } from "@/db/schema";
+import { documentGenerations, projectFiles, projectGoals, projectLinks, projectMilestones, projects } from "@/db/schema";
 import { encryptBuffer, encryptFieldValue } from "@/lib/field-encryption";
 import { parseAmountToCents } from "@/lib/money";
 import { isIsoDate } from "@/lib/project-deadlines";
@@ -23,6 +23,7 @@ import { ProjectError, requireId, requireText, runProjectAction, type ActionResu
 const MAX_TAGS_PER_PROJECT = 30;
 const MAX_GOALS_PER_PROJECT = 200;
 const MAX_FILES_PER_PROJECT = 100;
+const MAX_LINKS_PER_PROJECT = 100;
 
 function optionalText(value: unknown, label: string, maxLength: number): string | null {
   const text = typeof value === "string" ? value.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, "").trim() : "";
@@ -53,6 +54,12 @@ function optionalUrl(value: unknown): string | null {
   } catch {
     throw new ProjectError("Link inválido. Cole o endereço completo, como https://…");
   }
+}
+
+function requireUrl(value: unknown): string {
+  const url = optionalUrl(value);
+  if (!url) throw new ProjectError("Cole o endereço do link.");
+  return url;
 }
 
 function optionalYear(value: unknown): number | null {
@@ -298,6 +305,52 @@ export async function deleteProjectFileAction(projectId: string, fileId: string)
       .returning({ storageKey: projectFiles.storageKey });
     if (deleted.length === 0) throw new ProjectError("Esse arquivo já foi excluído.");
     await deleteProjectR2Files(deleted.map((row) => row.storageKey));
+    return null;
+  });
+}
+
+/* ---------- Links ---------- */
+
+export async function addProjectLinkAction(projectId: string, rawLabel: string, rawUrl: string): Promise<ActionResult> {
+  return runProjectAction("addProjectLink", async () => {
+    const { project } = await requireOwnedProject(projectId);
+    const url = requireUrl(rawUrl);
+    // No name typed: the address itself, without the scheme, reads fine
+    const label = optionalText(rawLabel, "Nome do link", 150) ?? url.replace(/^https?:\/\//, "").replace(/\/$/, "").slice(0, 150);
+
+    const existing = await db.$count(projectLinks, eq(projectLinks.projectId, project.id));
+    if (existing >= MAX_LINKS_PER_PROJECT) throw new ProjectError(`Um projeto pode ter no máximo ${MAX_LINKS_PER_PROJECT} links.`);
+    await db.insert(projectLinks).values({ projectId: project.id, label: encryptFieldValue(label), url: encryptFieldValue(url) });
+    return null;
+  });
+}
+
+export async function updateProjectLinkAction(
+  projectId: string,
+  linkId: string,
+  change: { label?: string; url?: string }
+): Promise<ActionResult> {
+  return runProjectAction("updateProjectLink", async () => {
+    const { project } = await requireOwnedProject(projectId);
+    const update: Partial<typeof projectLinks.$inferInsert> = {};
+    if (change.label !== undefined) update.label = encryptFieldValue(requireText(change.label, "Nome do link", 150));
+    if (change.url !== undefined) update.url = encryptFieldValue(requireUrl(change.url));
+    if (Object.keys(update).length === 0) return null;
+
+    const updated = await db
+      .update(projectLinks)
+      .set(update)
+      .where(and(eq(projectLinks.id, requireId(linkId)), eq(projectLinks.projectId, project.id)))
+      .returning({ id: projectLinks.id });
+    if (updated.length === 0) throw new ProjectError("Link não encontrado.");
+    return null;
+  });
+}
+
+export async function deleteProjectLinkAction(projectId: string, linkId: string): Promise<ActionResult> {
+  return runProjectAction("deleteProjectLink", async () => {
+    const { project } = await requireOwnedProject(projectId);
+    await db.delete(projectLinks).where(and(eq(projectLinks.id, requireId(linkId)), eq(projectLinks.projectId, project.id)));
     return null;
   });
 }

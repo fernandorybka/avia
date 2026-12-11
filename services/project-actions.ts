@@ -3,6 +3,7 @@
 import { randomUUID } from "node:crypto";
 import { and, eq, inArray, max, ne, notInArray, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
+import { revalidatePath } from "next/cache";
 import { db } from "@/db";
 import {
   budgetItems,
@@ -12,10 +13,12 @@ import {
   paymentTypeChecklistItems,
   paymentTypes,
   payments,
+  projectFiles,
   projects,
 } from "@/db/schema";
 import { decryptBuffer, decryptFieldValue, encryptBuffer, encryptFieldValue } from "@/lib/field-encryption";
-import { deleteTemplateFromR2, getR2KeyFromPointer, getTemplateBufferFromR2, makeR2Pointer, uploadBudgetFileToR2 } from "@/lib/r2";
+import { getR2KeyFromPointer, getTemplateBufferFromR2, makeR2Pointer, uploadBudgetFileToR2 } from "@/lib/r2";
+import { deleteProjectR2Files } from "@/services/project-files";
 import { readBudgetWorkbook, MAX_BUDGET_FILE_BYTES } from "@/lib/budget-sheet";
 import { applyMapping, isValidMapping, selectIncludedItems, type ColumnMapping, type SheetData } from "@/lib/budget-mapping";
 import { linksByRowToIndexes, matchBudgetItems, type CurrentBudgetItem } from "@/lib/budget-diff";
@@ -36,18 +39,6 @@ import {
 
 function encryptCents(cents: number): string {
   return encryptFieldValue(String(cents));
-}
-
-async function deleteR2Quietly(storageKeys: string[]) {
-  await Promise.all(
-    storageKeys.map(async (storageKey) => {
-      try {
-        await deleteTemplateFromR2(getR2KeyFromPointer(storageKey));
-      } catch {
-        console.error("[projects] could not delete a budget file from R2");
-      }
-    })
-  );
 }
 
 /* ---------- Projects ---------- */
@@ -106,17 +97,18 @@ export async function renameProjectAction(projectId: string, rawName: string): P
   });
 }
 
-/** Deletes the project, its budget, payments and every spreadsheet stored in R2. */
+/** Deletes the project, its budget, payments, Ficha and every file it stored in R2. */
 export async function deleteProjectAction(projectId: string): Promise<ActionResult> {
   return runProjectAction("deleteProject", async () => {
     const { project } = await requireOwnedProject(projectId);
-    const versions = await db
-      .select({ storageKey: budgetVersions.storageKey })
-      .from(budgetVersions)
-      .where(eq(budgetVersions.projectId, project.id));
+    const [versions, files] = await Promise.all([
+      db.select({ storageKey: budgetVersions.storageKey }).from(budgetVersions).where(eq(budgetVersions.projectId, project.id)),
+      db.select({ storageKey: projectFiles.storageKey }).from(projectFiles).where(eq(projectFiles.projectId, project.id)),
+    ]);
 
     await db.delete(projects).where(eq(projects.id, project.id));
-    await deleteR2Quietly(versions.map((version) => version.storageKey));
+    await deleteProjectR2Files([...versions, ...files].map((row) => row.storageKey));
+    revalidatePath("/");
     return null;
   });
 }
@@ -149,7 +141,7 @@ export async function uploadBudgetFileAction(projectId: string, formData: FormDa
       .where(and(eq(budgetVersions.projectId, project.id), eq(budgetVersions.status, "draft")));
     if (drafts.length > 0) {
       await db.delete(budgetVersions).where(inArray(budgetVersions.id, drafts.map((draft) => draft.id)));
-      await deleteR2Quietly(drafts.map((draft) => draft.storageKey));
+      await deleteProjectR2Files(drafts.map((draft) => draft.storageKey));
     }
 
     const [{ latest }] = await db
@@ -170,7 +162,7 @@ export async function uploadBudgetFileAction(projectId: string, formData: FormDa
         .returning({ id: budgetVersions.id });
       return { versionId: version.id, sheets };
     } catch (error) {
-      await deleteR2Quietly([makeR2Pointer(key)]);
+      await deleteProjectR2Files([makeR2Pointer(key)]);
       throw error;
     }
   });

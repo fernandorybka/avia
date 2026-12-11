@@ -140,6 +140,28 @@ export async function uploadBudgetFileToR2(params: {
   return key;
 }
 
+/** Files attached to a project's Ficha, already encrypted; the key carries no filename either. */
+export async function uploadProjectFileToR2(params: {
+  ownerUserId: string;
+  projectId: string;
+  encryptedBuffer: Buffer;
+}): Promise<string> {
+  const client = getR2Client();
+  const bucket = getBucketName();
+  const key = `project-files/${params.ownerUserId}/${params.projectId}/${randomUUID()}.enc`;
+
+  await client.send(
+    new PutObjectCommand({
+      Bucket: bucket,
+      Key: key,
+      Body: params.encryptedBuffer,
+      ContentType: "application/octet-stream",
+    })
+  );
+
+  return key;
+}
+
 export async function getTemplateBufferFromR2(key: string): Promise<Buffer> {
   const client = getR2Client();
   const bucket = getBucketName();

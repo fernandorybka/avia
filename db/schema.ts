@@ -140,10 +140,56 @@ export const projects = pgTable("projects", {
   name: text("name").notNull(), // Public name of the cultural project, not sensitive
   slug: text("slug").notNull(), // URL of the project, from its name; unique per owner (lib/slug.ts)
   currentVersionId: uuid("current_version_id").references((): AnyPgColumn => budgetVersions.id, { onDelete: "set null" }),
+  // Ficha do projeto: every field optional
+  lawOrCall: text("law_or_call"), // e.g. "PNAB", "Rouanet", the edital's name
+  year: integer("year"),
+  identifier: text("identifier"), // process number, PRONAC...
+  approvedCents: text("approved_cents"), // encrypted
+  callUrl: text("call_url"),
+  proponentGenerationId: uuid("proponent_generation_id").references(() => documentGenerations.id, { onDelete: "set null" }),
+  notes: text("notes"), // encrypted
+  endDate: date("end_date", { mode: "string" }), // "Fim do projeto": the one milestone that sets the status
+  tags: text("tags").array().notNull().default([]),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 }, (t) => [
   index("projects_owner_user_id_idx").on(t.ownerUserId),
   uniqueIndex("projects_owner_user_id_slug_idx").on(t.ownerUserId, t.slug),
+]);
+
+// Free milestones of a project: only warned about, never change its status
+export const projectMilestones = pgTable("project_milestones", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  projectId: uuid("project_id").references(() => projects.id, { onDelete: "cascade" }).notNull(),
+  name: text("name").notNull(),
+  date: date("date", { mode: "string" }).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [
+  index("project_milestones_project_date_idx").on(t.projectId, t.date),
+]);
+
+// "Objetivos e metas": a checklist
+export const projectGoals = pgTable("project_goals", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  projectId: uuid("project_id").references(() => projects.id, { onDelete: "cascade" }).notNull(),
+  text: text("text").notNull(), // encrypted
+  doneAt: timestamp("done_at", { withTimezone: true }), // null = open
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [
+  index("project_goals_project_id_idx").on(t.projectId),
+]);
+
+// Any file the person wants at hand, stored encrypted in R2
+export const projectFiles = pgTable("project_files", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  projectId: uuid("project_id").references(() => projects.id, { onDelete: "cascade" }).notNull(),
+  name: text("name").notNull(), // encrypted; the name the person gave it
+  originalFilename: text("original_filename").notNull(), // encrypted
+  storageKey: text("storage_key").notNull(), // r2:project-files/<owner>/<project>/<uuid>.enc
+  sizeBytes: integer("size_bytes").notNull(),
+  contentType: text("content_type").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [
+  index("project_files_project_id_idx").on(t.projectId),
 ]);
 
 // One row per uploaded spreadsheet; "draft" until the column mapping is confirmed

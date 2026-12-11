@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { FileText, ArrowRight, Trash2, Calendar } from "lucide-react";
 import { TagInput } from "./TagInput";
+import { updateTemplateTags } from "@/services/tag-actions";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -121,9 +122,9 @@ export function TemplateCard({ template, allAvailableTags, onDelete }: TemplateC
       {/* Only the tags and their buttons catch clicks; the gaps between them still open the card */}
       <CardContent className="flex-grow relative z-10 pointer-events-none [&_button]:pointer-events-auto">
         <TagInput
-          templateId={template.id}
           initialTags={template.tags}
           allAvailableTags={allAvailableTags}
+          onSave={(tags) => updateTemplateTags(template.id, tags)}
         />
       </CardContent>
 

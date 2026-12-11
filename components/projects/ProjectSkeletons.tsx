@@ -107,6 +107,7 @@ function ProjectTabBodyFromUrl() {
   const pathname = usePathname();
   if (pathname.endsWith("/rubricas")) return <BudgetItemsSkeletonBody />;
   if (pathname.endsWith("/orcamento")) return <BudgetImportSkeletonBody />;
+  if (pathname.endsWith("/ficha")) return <ProjectSheetSkeletonBody />;
   return <TimelineSkeletonBody />;
 }
 
@@ -383,6 +384,45 @@ export function PaymentTypesSkeleton() {
           <PaymentTypeCardSkeleton name="w-44" rows={["w-36", "w-24"]} />
         </div>
       </div>
+    </LoadingRegion>
+  );
+}
+
+// ---------- Ficha ----------
+
+function SheetCardSkeleton({ title, rows }: { title: string; rows: string[] }) {
+  return (
+    <section className="space-y-4 rounded-2xl border bg-card p-4 shadow-sm sm:p-5">
+      <h2 className="text-base font-semibold text-foreground">{title}</h2>
+      {rows.map((width, index) => (
+        <div key={index} className="space-y-1.5">
+          <SkeletonText size="xs" className="w-24" />
+          <Skeleton className={cn("h-8 rounded-md", width)} />
+        </div>
+      ))}
+    </section>
+  );
+}
+
+function ProjectSheetSkeletonBody() {
+  return (
+    <div className="grid gap-5 lg:grid-cols-2 lg:items-start">
+      <div className="space-y-5">
+        <SheetCardSkeleton title="Dados" rows={["w-full", "w-full", "w-full", "w-full"]} />
+        <SheetCardSkeleton title="Arquivos" rows={["w-40"]} />
+      </div>
+      <div className="space-y-5">
+        <SheetCardSkeleton title="Prazos" rows={["w-full", "w-3/4"]} />
+        <SheetCardSkeleton title="Objetivos e metas" rows={["w-full"]} />
+      </div>
+    </div>
+  );
+}
+
+export function ProjectSheetSkeleton() {
+  return (
+    <LoadingRegion>
+      <ProjectSheetSkeletonBody />
     </LoadingRegion>
   );
 }

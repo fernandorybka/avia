@@ -18,16 +18,16 @@ import {
 } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 import { TagBadge } from "./TagColors";
-import { updateTemplateTags } from "@/services/tag-actions";
 import { toast } from "sonner";
 
 interface TagInputProps {
-  templateId: string;
   initialTags: string[];
   allAvailableTags: string[];
+  /** Saves the whole list; the tags roll back when it fails. */
+  onSave: (tags: string[]) => Promise<{ ok: boolean; error?: string }>;
 }
 
-export function TagInput({ templateId, initialTags, allAvailableTags }: TagInputProps) {
+export function TagInput({ initialTags, allAvailableTags, onSave }: TagInputProps) {
   const [tags, setTags] = React.useState<string[]>(initialTags || []);
   const [open, setOpen] = React.useState(false);
   const [inputValue, setInputValue] = React.useState("");
@@ -41,7 +41,7 @@ export function TagInput({ templateId, initialTags, allAvailableTags }: TagInput
     setInputValue("");
     setOpen(false);
 
-    const result = await updateTemplateTags(templateId, newTags).catch(() => null);
+    const result = await onSave(newTags).catch(() => null);
     if (!result?.ok) {
       toast.error(result?.error ?? "Erro ao atualizar etiquetas.");
       setTags(tags); // Rollback
@@ -52,7 +52,7 @@ export function TagInput({ templateId, initialTags, allAvailableTags }: TagInput
     const newTags = tags.filter((t) => t !== tagToRemove);
     setTags(newTags);
 
-    const result = await updateTemplateTags(templateId, newTags).catch(() => null);
+    const result = await onSave(newTags).catch(() => null);
     if (!result?.ok) {
       toast.error(result?.error ?? "Erro ao remover etiqueta.");
       setTags(tags); // Rollback

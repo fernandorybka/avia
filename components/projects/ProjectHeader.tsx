@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useTransition } from "react";
 import { toast } from "sonner";
-import { FileSpreadsheet, FolderKanban, GanttChart, ListTree } from "lucide-react";
+import { ClipboardList, FileSpreadsheet, FolderKanban, GanttChart, ListTree } from "lucide-react";
 import { ConfirmDeleteButton, EditableCell } from "@/components/shared/editable";
 import { cn } from "@/lib/utils";
 import { deleteProjectAction, renameProjectAction } from "@/services/project-actions";
@@ -16,6 +16,7 @@ export function projectTabs(slug: string) {
     { href: base, label: "Linha do tempo", icon: GanttChart },
     { href: `${base}/rubricas`, label: "Rubricas", icon: ListTree },
     { href: `${base}/orcamento`, label: "Planilha e versões", icon: FileSpreadsheet },
+    { href: `${base}/ficha`, label: "Ficha", icon: ClipboardList },
   ];
 }
 
@@ -68,12 +69,15 @@ export function ProjectHeader({
   slug,
   name,
   actions,
+  alert,
 }: {
   projectId: string;
   slug: string;
   name: string;
   /** Extra buttons before delete, e.g. the favorite star. */
   actions?: React.ReactNode;
+  /** The next deadline warning, under the name. */
+  alert?: React.ReactNode;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -114,6 +118,7 @@ export function ProjectHeader({
           }
         />
       </div>
+      {alert}
       <ProjectTabs slug={slug} />
     </div>
   );

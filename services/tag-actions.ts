@@ -45,7 +45,7 @@ export async function updateTemplateTags(templateId: string, tags: string[]): Pr
   });
 }
 
-/** Sets the color of a tag for every template of the user; null removes it. */
+/** Sets the color of a tag for every template and project of the user; null removes it. */
 export async function setTagColor(tag: string, color: string | null): Promise<ActionResult> {
   return runAction("tags", "setTagColor", async () => {
     const userId = await requireUserId();
@@ -70,6 +70,8 @@ export async function setTagColor(tag: string, color: string | null): Promise<Ac
     }
 
     updateTag(`templates-${userId}`);
+    // Projects use the same tag colors
+    revalidatePath("/projetos", "layout");
     return null;
   });
 }

@@ -22,12 +22,14 @@ import {
   DEFAULT_PAYMENT_TYPES,
   formatBudgetItemLabel,
   summarizeBudget,
+  todayIso,
   type BudgetItemStatus,
   type BudgetItemSummary,
   type ChecklistItem,
   type ChecklistState,
 } from "@/lib/projects";
 import type { ColumnMapping } from "@/lib/budget-mapping";
+import { projectStatus, type ProjectStatus } from "@/lib/project-deadlines";
 
 /*
  * Reads for the projects module. Callers must have passed requireOwnedProject /
@@ -35,7 +37,15 @@ import type { ColumnMapping } from "@/lib/budget-mapping";
  * Values are decrypted here, on the server, and only for that scope.
  */
 
-export type ProjectListItem = { id: string; slug: string; name: string; hasBudget: boolean; createdAt: string };
+export type ProjectListItem = {
+  id: string;
+  slug: string;
+  name: string;
+  hasBudget: boolean;
+  createdAt: string;
+  status: ProjectStatus;
+  tags: string[];
+};
 
 export type PaymentTypeView = {
   id: string;
@@ -95,17 +105,28 @@ export function decryptOptional(value: string | null): string | null {
 
 export async function getOwnedProjects(ownerUserId: string): Promise<ProjectListItem[]> {
   const rows = await db
-    .select({ id: projects.id, slug: projects.slug, name: projects.name, currentVersionId: projects.currentVersionId, createdAt: projects.createdAt })
+    .select({
+      id: projects.id,
+      slug: projects.slug,
+      name: projects.name,
+      currentVersionId: projects.currentVersionId,
+      createdAt: projects.createdAt,
+      endDate: projects.endDate,
+      tags: projects.tags,
+    })
     .from(projects)
     .where(eq(projects.ownerUserId, ownerUserId))
     .orderBy(desc(projects.createdAt));
 
+  const today = todayIso();
   return rows.map((row) => ({
     id: row.id,
     slug: row.slug,
     name: row.name,
     hasBudget: row.currentVersionId !== null,
     createdAt: row.createdAt.toISOString(),
+    status: projectStatus(row.endDate, today),
+    tags: row.tags,
   }));
 }
 

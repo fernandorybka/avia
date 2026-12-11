@@ -79,6 +79,22 @@ export function CadastrosViewer({
   const [selectedId, setSelectedId] = useState<string>(
     () => groupCadastros(initialGenerations, initialGroupOrder)[0]?.items[0]?.id || ""
   );
+  // Next keeps this page alive (Activity) across navigations, so fresh server data arrives as new
+  // props while the state above is kept: adopt it, e.g. a person created from a document form.
+  const [syncedProps, setSyncedProps] = useState({ initialGenerations, initialGroupedValues, initialGroupOrder });
+  if (
+    syncedProps.initialGenerations !== initialGenerations ||
+    syncedProps.initialGroupedValues !== initialGroupedValues ||
+    syncedProps.initialGroupOrder !== initialGroupOrder
+  ) {
+    setSyncedProps({ initialGenerations, initialGroupedValues, initialGroupOrder });
+    setGenerations(initialGenerations);
+    setGroupedValues(initialGroupedValues);
+    setGroupOrder(initialGroupOrder);
+    if (!initialGenerations.some(g => g.id === selectedId)) {
+      setSelectedId(groupCadastros(initialGenerations, initialGroupOrder)[0]?.items[0]?.id || "");
+    }
+  }
   const [isDeleting, setIsDeleting] = useState(false);
   const [isSavingGroup, setIsSavingGroup] = useState(false);
   const groupNames = useMemo(() => listGroupNames(generations, groupOrder), [generations, groupOrder]);

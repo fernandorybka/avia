@@ -109,6 +109,8 @@
   --shadow-lg: 0 0 #0000;
   --shadow-xl: 0 0 #0000;
   --shadow-2xl: 0 0 #0000;
+  /* Exception to the flat look: floating layers (select, popover, menus) need to lift off the page. */
+  --shadow-overlay: 0 10px 30px -6px oklch(0 0 0 / 0.18), 0 4px 10px -4px oklch(0 0 0 / 0.10);
   --tracking-normal: 0em;
   --spacing: 0.25rem;
   --background: oklch(1.0000 0 0);
@@ -119,6 +121,7 @@
 }
 
 .dark {
+  --shadow-overlay: 0 12px 32px -6px oklch(0 0 0 / 0.55), 0 4px 10px -4px oklch(0 0 0 / 0.35);
   --background: oklch(0.2046 0 0);
   --foreground: oklch(0.9219 0 0);
   --card: oklch(0.2686 0 0);
@@ -211,6 +214,7 @@
   --shadow-lg: var(--shadow-lg);
   --shadow-xl: var(--shadow-xl);
   --shadow-2xl: var(--shadow-2xl);
+  --shadow-overlay: var(--shadow-overlay);
   --shadow-inner: inset 0 0 #0000;
   --inset-shadow-2xs: inset 0 0 #0000;
   --inset-shadow-xs: inset 0 0 #0000;

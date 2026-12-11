@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { ProjectHeader } from "@/components/projects/ProjectHeader";
+import { ProjectAlertPill } from "@/components/projects/ProjectAlertPill";
 import { FavoriteButton } from "@/components/favorites/FavoriteButton";
 import { ProjectShellSkeleton } from "@/components/projects/ProjectSkeletons";
 import { requireOwnedProjectBySlugForRender } from "@/lib/project-guard";
@@ -37,6 +38,11 @@ async function OwnedProjectShell({ children, params }: { children: React.ReactNo
         slug={access.project.slug}
         name={access.project.name}
         actions={<FavoriteButton kind="project" targetId={access.project.id} />}
+        alert={
+          <Suspense fallback={null}>
+            <ProjectAlertPill projectId={access.project.id} slug={access.project.slug} endDate={access.project.endDate} />
+          </Suspense>
+        }
       />
       {children}
     </>

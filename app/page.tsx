@@ -11,6 +11,8 @@ import { formatPrice } from "@/lib/money";
 import { getHomeStats } from "@/services/home-services";
 import { getFavorites } from "@/services/favorite-services";
 import { FavoritesSection } from "@/components/favorites/FavoritesSection";
+import { UpcomingDeadlines } from "@/components/home/UpcomingDeadlines";
+import { getUpcomingDeadlines } from "@/services/project-sheet-services";
 
 function plural(count: number, one: string, many: string): string {
   return count === 1 ? one : many;
@@ -57,14 +59,16 @@ async function HomeAreas() {
   const canManageUsers = permissions.has("users:manage");
   const canManageTemplates = permissions.has("prepared_templates:manage");
 
-  const [stats, favorites] = await Promise.all([
+  const [stats, favorites, deadlines] = await Promise.all([
     getHomeStats(userId, { projects: canUseProjects, merch: canSell, bordero: canUseBordero }),
     getFavorites(userId),
+    canUseProjects ? getUpcomingDeadlines(userId) : [],
   ]);
   const hasRoleAreas = canSell || canUseProjects || canUseBordero;
 
   return (
     <div className="space-y-8">
+      <UpcomingDeadlines deadlines={deadlines} />
       <FavoritesSection favorites={favorites} />
 
       <section aria-labelledby="home-paperwork" className="space-y-3">

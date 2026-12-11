@@ -59,72 +59,87 @@ export function TemplateCard({ template, allAvailableTags, onDelete }: TemplateC
     }
   };
 
+  const href = `/documentos/${template.slug}`;
+
+  // The title link stretches over the whole card (its ::after covers it), so a click anywhere opens
+  // the model; the delete button, the tags and "Gerar documento" sit above it with relative z-10.
   return (
-    <Link href={`/documentos/${template.slug}`} className="block h-full">
-      <Card 
-        className="group cursor-pointer hover:shadow-lg hover:border-primary/50 hover:bg-accent/5 transition-all border-border overflow-hidden flex flex-col relative h-full"
-      >
-        <CardHeader className="pb-3 relative">
-          <div className="flex items-start justify-between">
-            <div className="w-10 h-10 bg-primary/10 rounded-lg flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-white transition-colors">
-              <FileText className="w-5 h-5" />
-            </div>
-            
-            <div onClick={(e) => { e.preventDefault(); e.stopPropagation(); }}>
-              <AlertDialog>
-                <AlertDialogTrigger asChild>
-                  <Button 
-                    variant="ghost" 
-                    size="icon" 
-                    className="text-muted-foreground/50 hover:text-destructive hover:bg-destructive/10 transition-colors opacity-0 group-hover:opacity-100"
-                    disabled={isDeleting}
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </Button>
-                </AlertDialogTrigger>
-                <AlertDialogContent onClick={(e) => e.stopPropagation()}>
-                  <AlertDialogHeader>
-                    <AlertDialogTitle>Excluir modelo?</AlertDialogTitle>
-                    <AlertDialogDescription>
-                      Tem certeza que deseja excluir o modelo <strong>{template.name}</strong>? 
-                      Esta ação não pode ser desfeita e removerá permanentemente o arquivo e seus dados.
-                    </AlertDialogDescription>
-                  </AlertDialogHeader>
-                  <AlertDialogFooter>
-                    <AlertDialogCancel onClick={(e) => e.stopPropagation()}>Cancelar</AlertDialogCancel>
-                    <AlertDialogAction 
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleDelete();
-                      }} 
-                      variant="destructive"
-                    >
-                      {isDeleting ? "Excluindo..." : "Sim, excluir"}
-                    </AlertDialogAction>
-                  </AlertDialogFooter>
-                </AlertDialogContent>
-              </AlertDialog>
-            </div>
+    <Card className="group relative cursor-pointer hover:shadow-lg hover:border-primary/50 hover:bg-accent/5 transition-all border-border overflow-hidden flex flex-col h-full has-[a[data-card-link]:focus-visible]:ring-3 has-[a[data-card-link]:focus-visible]:ring-ring/50">
+      <CardHeader className="pb-3">
+        <div className="flex items-start justify-between">
+          <div className="w-10 h-10 bg-primary/10 rounded-lg flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-white transition-colors">
+            <FileText className="w-5 h-5" />
           </div>
-          
-          <CardTitle className="pt-2 flex items-center justify-between">
+
+          <div className="relative z-10">
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label={`Excluir modelo ${template.name}`}
+                  className="text-muted-foreground/50 hover:text-destructive hover:bg-destructive/10 transition-colors opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
+                  disabled={isDeleting}
+                >
+                  <Trash2 className="w-4 h-4" />
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Excluir modelo?</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    Tem certeza que deseja excluir o modelo <strong>{template.name}</strong>?
+                    Esta ação não pode ser desfeita e removerá permanentemente o arquivo e seus dados.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                  <AlertDialogAction onClick={handleDelete} variant="destructive">
+                    {isDeleting ? "Excluindo..." : "Sim, excluir"}
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          </div>
+        </div>
+
+        <CardTitle className="pt-2">
+          <Link
+            href={href}
+            data-card-link
+            className="outline-none after:absolute after:inset-0 after:content-['']"
+          >
             {template.name}
-            <ArrowRight className="w-4 h-4 text-primary opacity-0 -translate-x-2 group-hover:opacity-100 group-hover:translate-x-0 transition-all" />
-          </CardTitle>
-          <CardDescription className="flex items-center gap-1.5">
-            <Calendar className="w-3 h-3" />
-            Criado em {new Date(template.createdAt).toLocaleDateString("pt-BR")}
-          </CardDescription>
-        </CardHeader>
-        
-        <CardContent className="flex-grow" onClick={(e) => { e.preventDefault(); e.stopPropagation(); }}>
-          <TagInput 
-            templateId={template.id} 
-            initialTags={template.tags} 
-            allAvailableTags={allAvailableTags}
-          />
-        </CardContent>
-      </Card>
-    </Link>
+          </Link>
+        </CardTitle>
+        <CardDescription className="flex items-center gap-1.5">
+          <Calendar className="w-3 h-3" />
+          Criado em {new Date(template.createdAt).toLocaleDateString("pt-BR")}
+        </CardDescription>
+      </CardHeader>
+
+      {/* Only the tags and their buttons catch clicks; the gaps between them still open the card */}
+      <CardContent className="flex-grow relative z-10 pointer-events-none [&_button]:pointer-events-auto">
+        <TagInput
+          templateId={template.id}
+          initialTags={template.tags}
+          allAvailableTags={allAvailableTags}
+        />
+      </CardContent>
+
+      <div className="px-4 relative z-10">
+        <Button
+          asChild
+          size="sm"
+          variant="outline"
+          className="group-hover:bg-primary group-hover:text-primary-foreground group-hover:border-primary"
+        >
+          <Link href={href} tabIndex={-1}>
+            Gerar documento
+            <ArrowRight data-icon="inline-end" />
+          </Link>
+        </Button>
+      </div>
+    </Card>
   );
 }

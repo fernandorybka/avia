@@ -62,11 +62,14 @@ export function TagInput({ templateId, initialTags, allAvailableTags }: TagInput
   return (
     <div className="flex flex-wrap gap-2 items-center">
       {tags.map((tag) => (
-        <TagBadge key={tag} tag={tag} variant="secondary" className="px-2 py-1 gap-1 group">
+        <TagBadge key={tag} tag={tag} variant="secondary" className="px-2 py-1 gap-1 pointer-events-auto">
           {tag}
+          {/* Hidden until the tag is hovered, so it isn't clicked by accident; always shown on touch screens */}
           <button
+            type="button"
+            aria-label={`Remover etiqueta ${tag}`}
             onClick={() => handleRemoveTag(tag)}
-            className="hover:bg-muted rounded-full p-0.5 transition-colors"
+            className="hover:bg-muted rounded-full p-0.5 transition-opacity opacity-0 group-hover/badge:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
           >
             <X className="w-3 h-3" />
           </button>

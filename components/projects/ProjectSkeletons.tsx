@@ -406,16 +406,12 @@ function SheetCardSkeleton({ title, rows }: { title: string; rows: string[] }) {
 
 function ProjectSheetSkeletonBody() {
   return (
-    <div className="grid gap-5 lg:grid-cols-2 lg:items-start">
-      <div className="space-y-5">
-        <SheetCardSkeleton title="Dados" rows={["w-full", "w-full", "w-full", "w-full"]} />
-        <SheetCardSkeleton title="Arquivos" rows={["w-40"]} />
-        <SheetCardSkeleton title="Links" rows={["w-full"]} />
-      </div>
-      <div className="space-y-5">
-        <SheetCardSkeleton title="Prazos" rows={["w-full", "w-3/4"]} />
-        <SheetCardSkeleton title="Objetivos e metas" rows={["w-full"]} />
-      </div>
+    <div className="space-y-5">
+      <SheetCardSkeleton title="Dados" rows={["w-full", "w-full", "w-full", "w-full"]} />
+      <SheetCardSkeleton title="Prazos" rows={["w-full", "w-3/4"]} />
+      <SheetCardSkeleton title="Objetivos e metas" rows={["w-full"]} />
+      <SheetCardSkeleton title="Arquivos" rows={["w-40"]} />
+      <SheetCardSkeleton title="Links" rows={["w-full"]} />
     </div>
   );
 }

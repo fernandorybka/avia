@@ -8,8 +8,10 @@ import {
   fieldWarning,
   formatLoaded,
   inputProps,
+  derivedFields,
   missingFields,
   nextMissing,
+  valorPorExtenso,
   todayValue,
   withFieldDefaults,
 } from "./field-kinds";
@@ -188,4 +190,49 @@ test("missingFields and nextMissing", () => {
   assert.equal(nextMissing(keys, values, "CEP"), "CPF");
   assert.equal(nextMissing(keys, { NOME: "Ana", CPF: "1", RG: "", CEP: "1" }, "RG"), null);
   assert.equal(nextMissing(keys, { NOME: "a", CPF: "b", RG: "c", CEP: "d" }), null);
+});
+
+test("valorPorExtenso", () => {
+  const cases: [number, string][] = [
+    [0, "zero real"],
+    [1, "um centavo"],
+    [50, "cinquenta centavos"],
+    [100, "um real"],
+    [200, "dois reais"],
+    [1_000, "dez reais"],
+    [1_700, "dezessete reais"],
+    [2_150, "vinte e um reais e cinquenta centavos"],
+    [10_000, "cem reais"],
+    [10_100, "cento e um reais"],
+    [99_999, "novecentos e noventa e nove reais e noventa e nove centavos"],
+    [100_000, "mil reais"],
+    [100_100, "mil e um reais"],
+    [125_000, "mil duzentos e cinquenta reais"],
+    [130_000, "mil e trezentos reais"],
+    [150_050, "mil e quinhentos reais e cinquenta centavos"],
+    [200_000_00, "duzentos mil reais"],
+    [1_234_567_89, "um milhão duzentos e trinta e quatro mil quinhentos e sessenta e sete reais e oitenta e nove centavos"],
+    [1_000_000_00, "um milhão de reais"],
+    [2_500_000_00, "dois milhões e quinhentos mil reais"],
+    [3_000_000_000_00, "três bilhões de reais"],
+  ];
+  for (const [cents, text] of cases) assert.equal(valorPorExtenso(cents), text, String(cents));
+});
+
+test("derivedFields: X_EXTENSO follows the valor field X", () => {
+  const keys = ["VALOR_PAGAMENTO", "VALOR_PAGAMENTO_EXTENSO", "VALOR_TOTAL", "NOME_EXTENSO", "VALOR_UNITARIO_EXTENSO"];
+  assert.deepEqual(derivedFields(keys), [{ key: "VALOR_PAGAMENTO_EXTENSO", from: "VALOR_PAGAMENTO" }]);
+  assert.deepEqual(derivedFields(["VALOR", "VALOR_EXTENSO"]), [{ key: "VALOR_EXTENSO", from: "VALOR" }]);
+});
+
+test("withFieldDefaults writes the extenso from its valor", () => {
+  assert.deepEqual(
+    withFieldDefaults(["VALOR", "VALOR_EXTENSO"], { VALOR: "1500", VALOR_EXTENSO: "antigo" }, today),
+    { VALOR: "1.500,00", VALOR_EXTENSO: "mil e quinhentos reais" },
+  );
+  // Nothing to write it from: the saved text stays
+  assert.deepEqual(
+    withFieldDefaults(["VALOR", "VALOR_EXTENSO"], { VALOR: "a combinar", VALOR_EXTENSO: "a combinar" }, today),
+    { VALOR: "a combinar", VALOR_EXTENSO: "a combinar" },
+  );
 });

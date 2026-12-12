@@ -5,6 +5,8 @@ import { looksLikeEmail } from "./email";
 import { patternMask } from "./mask";
 import type { FieldKind, FieldKindSpec } from "./types";
 import { completeValor, formatLoadedValor, valorMask } from "./valor";
+import { parseAmountToCents } from "@/lib/money";
+import { valorPorExtenso } from "./extenso";
 
 /**
  * Which kind a field is, from its wildcard key. Keys go through the catalog first,
@@ -135,3 +137,25 @@ export const KIND_SPECS: Record<FieldKind, FieldKindSpec> = {
   },
   texto: {},
 };
+
+/** A field whose value is written from another one of the same model. */
+export type DerivedField = { key: string; from: string };
+
+/**
+ * The fields of a model that are written from another: X_EXTENSO from the valor
+ * field X, when the model has both. They stay editable; the form decides when to
+ * stop following (see TemplateForm).
+ */
+export function derivedFields(fieldKeys: string[]): DerivedField[] {
+  return fieldKeys.flatMap((key) => {
+    if (!key.endsWith("_EXTENSO")) return [];
+    const from = key.slice(0, -"_EXTENSO".length);
+    return fieldKeys.includes(from) && fieldKind(from) === "valor" ? [{ key, from }] : [];
+  });
+}
+
+/** The amount in `valor` written out, or null when it isn't an amount ("a combinar", empty). */
+export function extensoOf(valor: string): string | null {
+  const cents = valor.trim() ? parseAmountToCents(valor) : null;
+  return cents === null ? null : valorPorExtenso(cents);
+}

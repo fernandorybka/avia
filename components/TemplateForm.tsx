@@ -27,6 +27,8 @@ import { staleFieldUpdates } from "@/lib/person-values";
 import {
   applyMask,
   completeOnBlur,
+  derivedFields,
+  extensoOf,
   fieldKind,
   fieldWarning,
   hasMask,
@@ -64,6 +66,8 @@ export function TemplateForm({ templateId, templateName, placeholders: initialPl
     });
   }, [initialPlaceholders]);
   const fieldKeys = useMemo(() => placeholders.map(p => p.fieldKey), [placeholders]);
+  // Fields written from another (an amount written out), and which field each follows
+  const derived = useMemo(() => derivedFields(fieldKeys), [fieldKeys]);
   const kinds = useMemo(
     () => Object.fromEntries(fieldKeys.map(key => [key, fieldKind(key)])) as Record<string, FieldKind>,
     [fieldKeys],
@@ -180,6 +184,23 @@ export function TemplateForm({ templateId, templateName, placeholders: initialPl
     loadValues();
     return () => { active = false; };
   }, [selectedProfile, pastGenerations, fieldKeys, reset, setFocus, setValue]);
+
+  /**
+   * Rewrites the fields that follow `fieldKey` (its amount written out) from its new value.
+   * One written over by hand is left alone until it's emptied; a value that isn't an amount
+   * ("a combinar") leaves it as it is.
+   */
+  const followDerived = (fieldKey: string, value: string) => {
+    for (const d of derived) {
+      if (d.from !== fieldKey) continue;
+      if (editedKeys.current.has(d.key) && getValues(d.key)?.trim()) continue;
+      const text = value.trim() ? extensoOf(value) : "";
+      if (text === null) continue;
+      setValue(d.key, text);
+      // Written by us now, not by hand: it keeps following
+      editedKeys.current.delete(d.key);
+    }
+  };
 
   const toggleSave = (fieldKey: string, value?: boolean) => {
     setShouldSaveMap(prev => ({
@@ -359,6 +380,9 @@ export function TemplateForm({ templateId, templateName, placeholders: initialPl
                   <div className="flex items-center justify-between">
                     <Label htmlFor={p.fieldKey} className="text-foreground font-medium capitalize">
                       {p.fieldKey.replace(/_/g, " ").toLowerCase()}
+                      {derived.some(d => d.key === p.fieldKey) && (
+                        <span className="ml-2 text-[10px] font-normal normal-case text-muted-foreground">automático</span>
+                      )}
                     </Label>
                     <div className="flex items-center gap-2" title="Salvar este campo no banco de dados para a próxima vez">
                       <span className="text-[10px] text-muted-foreground font-medium uppercase">Salvar</span>
@@ -379,11 +403,16 @@ export function TemplateForm({ templateId, templateName, placeholders: initialPl
                     onChange={(event) => {
                       editedKeys.current.add(p.fieldKey);
                       if (hasMask(kind)) maskInput(event, kind);
-                      return field.onChange(event);
+                      const result = field.onChange(event);
+                      followDerived(p.fieldKey, event.target.value);
+                      return result;
                     }}
                     onBlur={(event) => {
                       const completed = completeOnBlur(kind, event.target.value);
-                      if (completed !== event.target.value) setValue(p.fieldKey, completed);
+                      if (completed !== event.target.value) {
+                        setValue(p.fieldKey, completed);
+                        followDerived(p.fieldKey, completed);
+                      }
                       return field.onBlur(event);
                     }}
                     className={

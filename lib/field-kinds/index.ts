@@ -8,11 +8,12 @@
  * the functions below nor the form need any change.
  */
 import { applyMaskTo } from "./mask";
-import { fieldKind, KIND_SPECS } from "./kinds";
+import { derivedFields, extensoOf, fieldKind, KIND_SPECS } from "./kinds";
 import type { Edit, FieldKind, InputProps, MaskResult } from "./types";
 
 export type { Edit, FieldKind, InputProps, MaskResult } from "./types";
-export { fieldKind } from "./kinds";
+export { derivedFields, extensoOf, fieldKind, type DerivedField } from "./kinds";
+export { valorPorExtenso } from "./extenso";
 export { missingFields, nextMissing } from "./missing";
 
 /** Date fields come filled with today and aren't saved with the person by default. */
@@ -62,7 +63,8 @@ export function fieldWarning(kind: FieldKind, value: string): string | null {
 
 /**
  * The form's values for these fields: every key present, date fields set to today,
- * everything else as given, formatted when it fits its kind.
+ * everything else as given, formatted when it fits its kind, and derived fields
+ * (an amount written out) rewritten from the field they follow.
  */
 export function withFieldDefaults(
   fieldKeys: string[],
@@ -73,6 +75,9 @@ export function withFieldDefaults(
   for (const key of fieldKeys) {
     const kind = fieldKind(key);
     result[key] = todayValue(kind, today) ?? formatLoaded(kind, values[key] ?? "");
+  }
+  for (const { key, from } of derivedFields(fieldKeys)) {
+    result[key] = extensoOf(result[from]) ?? result[key];
   }
   return result;
 }

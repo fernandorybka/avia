@@ -13,6 +13,7 @@ import type { Edit, FieldKind, InputProps, MaskResult } from "./types";
 
 export type { Edit, FieldKind, InputProps, MaskResult } from "./types";
 export { fieldKind } from "./kinds";
+export { missingFields, nextMissing } from "./missing";
 
 /** Date fields come filled with today and aren't saved with the person by default. */
 export function isDateKind(kind: FieldKind): boolean {

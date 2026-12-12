@@ -8,6 +8,8 @@ import {
   fieldWarning,
   formatLoaded,
   inputProps,
+  missingFields,
+  nextMissing,
   todayValue,
   withFieldDefaults,
 } from "./field-kinds";
@@ -174,4 +176,16 @@ test("inputProps per kind", () => {
   assert.deepEqual(inputProps("cnpj"), { autoCapitalize: "characters" });
   assert.deepEqual(inputProps("email"), { inputMode: "email" });
   assert.deepEqual(inputProps("texto"), {});
+});
+
+test("missingFields and nextMissing", () => {
+  const keys = ["NOME", "CPF", "RG", "CEP"];
+  const values = { NOME: "Ana", CPF: " ", RG: undefined, CEP: "50000-000" };
+  assert.deepEqual(missingFields(keys, values), ["CPF", "RG"]);
+  assert.equal(nextMissing(keys, values), "CPF");
+  assert.equal(nextMissing(keys, values, "CPF"), "RG");
+  assert.equal(nextMissing(keys, values, "RG"), "CPF");
+  assert.equal(nextMissing(keys, values, "CEP"), "CPF");
+  assert.equal(nextMissing(keys, { NOME: "Ana", CPF: "1", RG: "", CEP: "1" }, "RG"), null);
+  assert.equal(nextMissing(keys, { NOME: "a", CPF: "b", RG: "c", CEP: "d" }), null);
 });

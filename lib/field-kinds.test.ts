@@ -10,6 +10,7 @@ import {
   inputProps,
   isProjectField,
   projectFieldValues,
+  savedByDefault,
   derivedFields,
   missingFields,
   nextMissing,
@@ -283,4 +284,11 @@ test("isProjectField and kinds of proponent fields", () => {
   assert.equal(fieldKind("CNPJ_PROPONENTE"), "cnpj");
   assert.equal(fieldKind("PROJETO_VALOR"), "valor");
   assert.equal(fieldKind("PROPONENTE_NOME"), "texto");
+});
+
+test("savedByDefault: what changes every document starts unsaved", () => {
+  for (const key of ["NOME", "CPF", "CEP", "EMAIL", "VALORES"]) assert.equal(savedByDefault(key), true, key);
+  for (const key of ["DIA", "MES_ATUAL", "DATA", "VALOR", "VALOR_TOTAL", "VALOR_PAGAMENTO_EXTENSO", "PROJETO_NOME", "CEI_PROPONENTE"]) {
+    assert.equal(savedByDefault(key), false, key);
+  }
 });

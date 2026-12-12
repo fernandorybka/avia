@@ -102,10 +102,10 @@ function warnWhenComplete(
 }
 
 export const KIND_SPECS: Record<FieldKind, FieldKindSpec> = {
-  dia: { today: dayOf },
-  mes: { today: monthNameOf },
-  ano: { today: yearOf },
-  data: { today: longDateOf },
+  dia: { savedByDefault: false, today: dayOf },
+  mes: { savedByDefault: false, today: monthNameOf },
+  ano: { savedByDefault: false, today: yearOf },
+  data: { savedByDefault: false, today: longDateOf },
   cpf: {
     input: { inputMode: "numeric" },
     mask: cpfMask,
@@ -135,6 +135,8 @@ export const KIND_SPECS: Record<FieldKind, FieldKindSpec> = {
     warning: (value) => (value.trim() && !looksLikeEmail(value) ? "E-mail parece incompleto." : null),
   },
   valor: {
+    // Amounts change from one document to the next
+    savedByDefault: false,
     input: { inputMode: "decimal" },
     mask: valorMask,
     completeOnBlur: completeValor,

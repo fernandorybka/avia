@@ -32,12 +32,11 @@ import {
   fieldKind,
   fieldWarning,
   formatLoaded,
-  isProjectField,
   projectFieldValues,
+  savedByDefault,
   type ProjectFill,
   hasMask,
   inputProps,
-  isDateKind,
   missingFields,
   nextMissing,
   withFieldDefaults,
@@ -86,8 +85,8 @@ export function TemplateForm({ templateId, templateName, placeholders: initialPl
   const [groupName, setGroupName] = useState<string | null>(null);
   const groupNames = useMemo(() => listGroupNames(pastGenerations, groupOrder), [pastGenerations, groupOrder]);
   const [shouldSaveMap, setShouldSaveMap] = useState<Record<string, boolean>>(() => {
-    // Today's date and the project's data belong to this document, not to the person
-    return Object.fromEntries(fieldKeys.map(key => [key, !isDateKind(fieldKind(key)) && !isProjectField(key)]));
+    // Dates, amounts and the project's data belong to this document, not to the person
+    return Object.fromEntries(fieldKeys.map(key => [key, savedByDefault(key)]));
   });
 
   const schemaShape: Record<string, z.ZodString> = {};

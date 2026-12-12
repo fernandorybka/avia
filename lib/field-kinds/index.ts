@@ -8,6 +8,7 @@
  * the functions below nor the form need any change.
  */
 import { applyMaskTo } from "./mask";
+import { isProjectField } from "./project";
 import { derivedFields, extensoOf, fieldKind, KIND_SPECS } from "./kinds";
 import type { Edit, FieldKind, InputProps, MaskResult } from "./types";
 
@@ -20,6 +21,19 @@ export { missingFields, nextMissing } from "./missing";
 /** Date fields come filled with today and aren't saved with the person by default. */
 export function isDateKind(kind: FieldKind): boolean {
   return KIND_SPECS[kind].today !== undefined;
+}
+
+/**
+ * Whether the form's "Salvar" switch starts on: off for what changes from one document
+ * to the next (dates, amounts and their written-out form) and for the project's data,
+ * which belongs to the project rather than to the person.
+ */
+export function savedByDefault(fieldKey: string): boolean {
+  if (isProjectField(fieldKey)) return false;
+  const writtenOutOf = fieldKey.endsWith("_EXTENSO") ? fieldKey.slice(0, -"_EXTENSO".length) : null;
+  const kind = fieldKind(writtenOutOf ?? fieldKey);
+  if (writtenOutOf && kind !== "valor") return true;
+  return KIND_SPECS[kind].savedByDefault ?? true;
 }
 
 /** Today's value for a date field; null for any other kind. */

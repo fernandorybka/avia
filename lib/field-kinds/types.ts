@@ -47,6 +47,11 @@ export interface FieldKindSpec {
   warning?: (value: string) => string | null;
   /** Attributes for the field's input, e.g. a number pad. */
   input?: InputProps;
+  /**
+   * False for values that change from one document to the next (today's date, an
+   * amount): the form's "Salvar" switch starts off for them. Saved when omitted.
+   */
+  savedByDefault?: boolean;
 }
 
 /**

@@ -8,7 +8,7 @@ import { Input } from "./ui/input";
 import { Label } from "./ui/label";
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from "./ui/card";
 import { createGenerationAction, fetchGenerationValuesAction } from "@/services/document-actions";
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { Loader2, CheckCircle2, Settings2 } from "lucide-react";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
@@ -31,6 +31,8 @@ import {
   hasMask,
   inputProps,
   isDateKind,
+  missingFields,
+  nextMissing,
   withFieldDefaults,
   type FieldKind,
 } from "@/lib/field-kinds";
@@ -83,7 +85,7 @@ export function TemplateForm({ templateId, templateName, placeholders: initialPl
   const schema = z.object(schemaShape);
   type FormData = z.infer<typeof schema>;
 
-  const { register, handleSubmit, reset, setValue, control, formState: { errors } } = useForm<FormData>({
+  const { register, handleSubmit, reset, setValue, getValues, setFocus, control, formState: { errors } } = useForm<FormData>({
     resolver: zodResolver(schema),
     defaultValues: withFieldDefaults(fieldKeys, {}, new Date()),
   });
@@ -106,6 +108,13 @@ export function TemplateForm({ templateId, templateName, placeholders: initialPl
   // Which person's values the fields hold: until a picked person's values arrive, the fields still
   // show the previous ones, and comparing those names would flash the rename notice
   const [loadedProfile, setLoadedProfile] = useState(selectedProfile);
+  // Set when a person is picked in the list, so their first missing field gets the focus once loaded
+  const focusFirstMissing = useRef(false);
+  const lastFocusedKey = useRef<string | null>(null);
+  // Only once the picked person's values are in: before that the fields hold the previous ones
+  const showMissing = selectedProfile !== "new" && loadedProfile === selectedProfile;
+  const missing = missingFields(fieldKeys, watchedValues);
+
   const nameChanged = Boolean(
     selectedPerson && loadedProfile === selectedProfile && typedName && typedName !== selectedPerson.name
   );
@@ -126,14 +135,25 @@ export function TemplateForm({ templateId, templateName, placeholders: initialPl
             return;
           }
           const saved = Object.fromEntries(result.data.map(v => [v.fieldKey, v.fieldValue]));
-          reset(withFieldDefaults(fieldKeys, saved, new Date()));
+          const loaded = withFieldDefaults(fieldKeys, saved, new Date());
+          reset(loaded);
           setLoadedProfile(generation.id);
+          // Picked from the list: start where something is missing
+          if (focusFirstMissing.current) {
+            focusFirstMissing.current = false;
+            const first = nextMissing(fieldKeys, loaded);
+            // Next frame: right after reset() the fields aren't focusable through setFocus yet
+            requestAnimationFrame(() => {
+              if (first) setFocus(first);
+              else document.getElementById("profile-select")?.focus();
+            });
+          }
         }
       }
     }
     loadValues();
     return () => { active = false; };
-  }, [selectedProfile, pastGenerations, fieldKeys, reset]);
+  }, [selectedProfile, pastGenerations, fieldKeys, reset, setFocus]);
 
   const toggleSave = (fieldKey: string, value?: boolean) => {
     setShouldSaveMap(prev => ({
@@ -262,11 +282,22 @@ export function TemplateForm({ templateId, templateName, placeholders: initialPl
               <Label htmlFor="profile-select" className="text-foreground font-semibold">
                 Carregar cadastro de pessoa
               </Label>
-              <Select value={selectedProfile} onValueChange={setSelectedProfile}>
+              <Select
+                value={selectedProfile}
+                onValueChange={(value) => {
+                  focusFirstMissing.current = value !== "new";
+                          setSelectedProfile(value);
+                }}
+              >
                 <SelectTrigger id="profile-select" className="w-full bg-background">
                   <SelectValue placeholder="Selecione uma pessoa" />
                 </SelectTrigger>
-                <SelectContent>
+                <SelectContent
+                  onCloseAutoFocus={(event) => {
+                    // A person was picked: the focus goes to their first missing field once loaded, not back here
+                    if (focusFirstMissing.current) event.preventDefault();
+                  }}
+                >
                   <SelectItem value="new">-- Em branco (novo cadastro de pessoa) --</SelectItem>
                   {pastGenerations.length > 0 && <SelectSeparator />}
                   <GroupedCadastroSelectItems items={pastGenerations} order={groupOrder} />
@@ -290,11 +321,38 @@ export function TemplateForm({ templateId, templateName, placeholders: initialPl
           </div>
 
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-6" autoComplete="off" noValidate>
+            {showMissing && selectedPerson && (
+              missing.length > 0 ? (
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm">
+                  <p className="text-foreground">
+                    {missing.length === 1 ? "Falta 1 campo" : `Faltam ${missing.length} campos`} para{" "}
+                    <strong>{selectedPerson.name}</strong>
+                  </p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      const next = nextMissing(fieldKeys, getValues(), lastFocusedKey.current ?? undefined);
+                      if (next) setFocus(next);
+                    }}
+                  >
+                    Ir para o próximo
+                  </Button>
+                </div>
+              ) : (
+                <p className="flex items-center gap-2 rounded-lg border border-border bg-muted/50 p-3 text-sm text-muted-foreground">
+                  <CheckCircle2 className="size-4" />
+                  Tudo preenchido
+                </p>
+              )
+            )}
             <div className="grid sm:grid-cols-2 gap-6">
               {placeholders.map((p, idx) => {
                 const kind = kinds[p.fieldKey];
                 const field = register(p.fieldKey);
                 const warning = errors[p.fieldKey] ? null : fieldWarning(kind, watchedValues[p.fieldKey] ?? "");
+                const isMissing = showMissing && !errors[p.fieldKey] && missing.includes(p.fieldKey);
                 return (
                 <div key={p.fieldKey} className="space-y-2 relative">
                   <div className="flex items-center justify-between">
@@ -326,7 +384,25 @@ export function TemplateForm({ templateId, templateName, placeholders: initialPl
                       if (completed !== event.target.value) setValue(p.fieldKey, completed);
                       return field.onBlur(event);
                     }}
-                    className={errors[p.fieldKey] ? "border-destructive focus-visible:ring-destructive" : "border-input"}
+                    className={
+                      errors[p.fieldKey]
+                        ? "border-destructive focus-visible:ring-destructive"
+                        : isMissing
+                          ? "border-amber-500 bg-amber-500/5"
+                          : "border-input"
+                    }
+                    onFocus={() => {
+                      lastFocusedKey.current = p.fieldKey;
+                    }}
+                    onKeyDown={(event) => {
+                      // Enter goes to the next empty field; it generates only when none is left
+                      if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
+                      const next = nextMissing(fieldKeys, getValues(), p.fieldKey);
+                      if (next) {
+                        event.preventDefault();
+                        setFocus(next);
+                      }
+                    }}
                     tabIndex={idx + 1}
                   />
                   
@@ -357,6 +433,10 @@ export function TemplateForm({ templateId, templateName, placeholders: initialPl
                         <span>Criar uma pessoa nova, mantendo {selectedPerson.name}</span>
                       </label>
                     </fieldset>
+                  )}
+
+                  {isMissing && (
+                    <p className="text-xs font-medium text-amber-600 dark:text-amber-400">falta preencher</p>
                   )}
 
                   {errors[p.fieldKey] && (

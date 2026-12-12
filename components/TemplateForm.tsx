@@ -85,13 +85,19 @@ export function TemplateForm({ templateId, templateName, placeholders: initialPl
   const selectedPerson = pastGenerations.find(g => g.id === selectedProfile);
   const watchedName = useWatch({ control, name: nameKey ?? "" }) as string | undefined;
   const typedName = nameKey ? watchedName?.trim() ?? "" : "";
-  const nameChanged = Boolean(selectedPerson && typedName && typedName !== selectedPerson.name);
+  // Which person's values the fields hold: until a picked person's values arrive, the fields still
+  // show the previous ones, and comparing those names would flash the rename notice
+  const [loadedProfile, setLoadedProfile] = useState(selectedProfile);
+  const nameChanged = Boolean(
+    selectedPerson && loadedProfile === selectedProfile && typedName && typedName !== selectedPerson.name
+  );
 
   useEffect(() => {
     let active = true;
     async function loadValues() {
       if (selectedProfile === "new") {
         reset(placeholders.reduce((acc, p) => ({ ...acc, [p.fieldKey]: "" }), {}));
+        setLoadedProfile("new");
       } else {
         const generation = pastGenerations.find(g => g.id === selectedProfile);
         if (generation && active) {
@@ -113,6 +119,7 @@ export function TemplateForm({ templateId, templateName, placeholders: initialPl
             newValues[v.fieldKey] = v.fieldValue;
           });
           reset(newValues);
+          setLoadedProfile(generation.id);
         }
       }
     }

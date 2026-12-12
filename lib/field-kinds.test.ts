@@ -29,6 +29,7 @@ test("fieldKind maps canonical keys", () => {
   assert.equal(fieldKind("CNPJ"), "cnpj");
   assert.equal(fieldKind("CEP"), "cep");
   assert.equal(fieldKind("ENDERECO_CEP"), "cep");
+  assert.equal(fieldKind("EMPRESA_ENDERECO_CEP"), "cep");
   assert.equal(fieldKind("TELEFONE"), "telefone");
   assert.equal(fieldKind("EMAIL"), "email");
   assert.equal(fieldKind("VALOR"), "valor");

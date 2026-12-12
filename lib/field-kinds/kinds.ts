@@ -29,7 +29,8 @@ const KIND_RULES: { kind: FieldKind; matches: (key: string) => boolean }[] = [
   { kind: "data", matches: oneOf("DATA") },
   { kind: "cpf", matches: oneOf("CPF") },
   { kind: "cnpj", matches: oneOf("CNPJ") },
-  { kind: "cep", matches: oneOf("CEP", "ENDERECO_CEP") },
+  // CEP, ENDERECO_CEP, EMPRESA_ENDERECO_CEP…
+  { kind: "cep", matches: (key) => key === "CEP" || key.endsWith("_CEP") },
   { kind: "telefone", matches: oneOf("TELEFONE") },
   { kind: "email", matches: oneOf("EMAIL") },
   // VALOR, VALOR_TOTAL, VALOR_CACHE…, but not the amount written out (VALOR_EXTENSO)

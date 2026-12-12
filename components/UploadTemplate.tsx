@@ -24,14 +24,17 @@ import { TagSelector } from "./TagSelector";
 
 interface UploadTemplateProps {
   allAvailableTags: string[];
+  /** From a project: its tags start selected, and the new model links back to it. */
+  project?: { slug: string; tags: string[] };
 }
 
-export function UploadTemplate({ allAvailableTags }: UploadTemplateProps) {
+export function UploadTemplate({ allAvailableTags, project }: UploadTemplateProps) {
+  const initialTags = project?.tags ?? [];
   const [isOpen, setIsOpen] = useState(false);
   const [fileError, setFileError] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [selectedTags, setSelectedTags] = useState<string[]>([]);
+  const [selectedTags, setSelectedTags] = useState<string[]>(initialTags);
 
   const validateAndSetFile = (file: File) => {
     setFileError(null);
@@ -77,7 +80,7 @@ export function UploadTemplate({ allAvailableTags }: UploadTemplateProps) {
       if (!open) {
         setSelectedFile(null);
         setFileError(null);
-        setSelectedTags([]);
+        setSelectedTags(initialTags);
       }
     }}>
       <DialogTrigger asChild>
@@ -119,6 +122,7 @@ export function UploadTemplate({ allAvailableTags }: UploadTemplateProps) {
 
             // Add tags to formData
             selectedTags.forEach(tag => formData.append("tags", tag));
+            if (project) formData.set("projeto", project.slug);
 
             setFileError(null);
             // On success the action redirects to the new template; it only returns on failure

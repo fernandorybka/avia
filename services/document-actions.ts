@@ -25,6 +25,7 @@ import {
 import { decryptFieldValue, encryptFieldValue } from "@/lib/field-encryption";
 import { normalizeGroupName } from "@/lib/cadastro-groups";
 import { runAction } from "@/services/action-runner";
+import { isProjectSlug } from "@/lib/slug";
 
 const SCOPE = "documents";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -158,7 +159,11 @@ export async function uploadTemplateAction(formData: FormData): Promise<ActionRe
   updateTag(`templates-${userId}`);
   revalidatePath("/documentos");
   revalidatePath("/pessoas");
-  redirect(`/documentos/${slug}`);
+  revalidatePath("/projetos", "layout");
+  // Sent from a project's Documentos tab: the new model's back link returns there
+  const project = formData.get("projeto");
+  const fromProject = typeof project === "string" && isProjectSlug(project) ? project : null;
+  redirect(fromProject ? `/documentos/${slug}?projeto=${fromProject}` : `/documentos/${slug}`);
 }
 
 export async function deleteTemplateAction(templateId: string): Promise<ActionResult> {

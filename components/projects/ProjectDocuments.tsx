@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { TemplateCard } from "@/components/TemplateCard";
+import { UploadTemplate } from "@/components/UploadTemplate";
 import { TagBadge, TagColorsProvider } from "@/components/TagColors";
 import type { ProjectDocumentsData } from "@/services/project-documents-services";
 
@@ -51,16 +52,9 @@ export function ProjectDocuments({ projectSlug, data }: { projectSlug: string; d
             </Link>{" "}
             (como &quot;PNAB 2026&quot;) e os modelos de Documentos com a mesma etiqueta aparecem aqui.
           </p>
-        ) : templates.length === 0 ? (
-          <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">
-            Nenhum modelo com essa etiqueta ainda. Em{" "}
-            <Link href="/documentos" className={LINK}>
-              Documentos
-            </Link>
-            , ponha a mesma etiqueta nos modelos que servem a este projeto.
-          </p>
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <UploadTemplate allAvailableTags={data.allTemplateTags} project={{ slug: projectSlug, tags: projectTags }} />
             {templates.map((template) => (
               <TemplateCard
                 key={template.id}
@@ -69,6 +63,17 @@ export function ProjectDocuments({ projectSlug, data }: { projectSlug: string; d
                 href={modelHref(template.slug)}
               />
             ))}
+            {templates.length === 0 && (
+              <p className="flex items-center rounded-xl border border-dashed p-6 text-sm text-muted-foreground">
+                <span>
+                  Nenhum modelo com essa etiqueta ainda. Envie um aqui ou, em{" "}
+                  <Link href="/documentos" className={LINK}>
+                    Documentos
+                  </Link>
+                  , ponha a etiqueta nos modelos que servem a este projeto.
+                </span>
+              </p>
+            )}
           </div>
         )}
       </section>

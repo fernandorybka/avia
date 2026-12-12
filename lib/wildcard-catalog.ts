@@ -39,6 +39,7 @@ const CATALOG: CatalogItem[] = [
   { key: "MES", aliases: ["MÊS"] },
   { key: "MES_ATUAL", aliases: ["MÊS_ATUAL"] },
   { key: "ANO", aliases: ["ANO_ATUAL"] },
+  { key: "DATA", aliases: ["DATA_ATUAL"] },
   { key: "TELEFONE", aliases: ["CONTATO", "CELULAR"] },
   { key: "EMAIL", aliases: ["E_MAIL", "CORREIO_ELETRONICO"] },
 ];

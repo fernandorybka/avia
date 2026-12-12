@@ -19,17 +19,29 @@ export type ProjectFill = {
 /** A line of the project's budget. */
 export type Rubrica = { id: string; code: string | null; name: string };
 
+/** Fields for the rubrica's code: focusing one offers the project's rubricas to pick from. */
+const RUBRICA_CODE_FIELDS = ["RUBRICA", "RUBRICA_CODIGO", "RUBRICA_NUMERO"];
+const RUBRICA_NAME_FIELDS = ["NOME_RUBRICA", "RUBRICA_NOME"];
+
 /** Rubrica fields, by catalog key: what each takes from the picked rubrica. */
 const FROM_RUBRICA: Record<string, (rubrica: Rubrica) => string> = {
-  RUBRICA: (rubrica) => rubrica.code ?? "",
-  RUBRICA_CODIGO: (rubrica) => rubrica.code ?? "",
-  NOME_RUBRICA: (rubrica) => rubrica.name,
-  RUBRICA_NOME: (rubrica) => rubrica.name,
+  ...Object.fromEntries(RUBRICA_CODE_FIELDS.map((key) => [key, (rubrica: Rubrica) => rubrica.code ?? ""])),
+  ...Object.fromEntries(RUBRICA_NAME_FIELDS.map((key) => [key, (rubrica: Rubrica) => rubrica.name])),
 };
+
+/** Whether focusing this field should offer the project's rubricas. */
+export function isRubricaCodeField(fieldKey: string): boolean {
+  return RUBRICA_CODE_FIELDS.includes(resolveCanonicalWildcardKey(fieldKey));
+}
+
+/** Whether a picked rubrica writes this field (its code or its name). */
+export function isRubricaField(fieldKey: string): boolean {
+  return resolveCanonicalWildcardKey(fieldKey) in FROM_RUBRICA;
+}
 
 /** Whether the model has a field a rubrica fills, so picking one is worth offering. */
 export function hasRubricaFields(fieldKeys: string[]): boolean {
-  return fieldKeys.some((key) => resolveCanonicalWildcardKey(key) in FROM_RUBRICA);
+  return fieldKeys.some(isRubricaField);
 }
 
 /**

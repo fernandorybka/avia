@@ -9,7 +9,7 @@
  * Neither the functions below nor the form need any change.
  */
 import { applyMaskTo } from "./mask";
-import { isProjectField } from "./project";
+import { isProjectField, isRubricaField } from "./project";
 import { fieldKind, KIND_SPECS } from "./kinds";
 import { derivedFields, derivedSourceOf, derivedValue } from "./derived";
 import type { Edit, FieldKind, InputProps, MaskResult } from "./types";
@@ -21,6 +21,7 @@ export { valorPorExtenso } from "./extenso";
 export {
   hasRubricaFields,
   isProjectField,
+  isRubricaCodeField,
   projectFieldValues,
   rubricaFieldValues,
   type ProjectFill,
@@ -39,7 +40,8 @@ export function isDateKind(kind: FieldKind): boolean {
  * which belongs to the project rather than to the person.
  */
 export function savedByDefault(fieldKey: string): boolean {
-  if (isProjectField(fieldKey)) return false;
+  // Filled from the project or a picked rubrica, so not kept with the person
+  if (isProjectField(fieldKey) || isRubricaField(fieldKey)) return false;
   // A derived field (VALOR_EXTENSO) is saved like the field it is written from
   const source = derivedSourceOf(fieldKey);
   if (source) return savedByDefault(source);

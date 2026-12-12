@@ -14,6 +14,7 @@ import {
   savedByDefault,
   extensoOf,
   hasRubricaFields,
+  isRubricaCodeField,
   rubricaFieldValues,
   derivedFields,
   missingFields,
@@ -345,6 +346,16 @@ test("rubrica fields: code and name of the picked rubrica", () => {
   assert.deepEqual(rubricaFieldValues(["RUBRICA"], { ...rubrica, code: null }), { RUBRICA: "" });
   // None picked: the fields are left to the person's saved values
   assert.deepEqual(rubricaFieldValues(keys, null), {});
-  // Kept with the person, as before
-  assert.equal(savedByDefault("RUBRICA"), true);
+  // Picked per document, so not kept with the person
+  for (const key of ["RUBRICA", "RUBRICA_CODIGO", "RUBRICA_NUMERO", "NOME_RUBRICA", "RUBRICA_NOME"])
+    assert.equal(savedByDefault(key), false, key);
+});
+
+test("rubrica code fields open the rubrica search", () => {
+  for (const key of ["RUBRICA", "RUBRICA_CODIGO", "RUBRICA_NUMERO"]) assert.equal(isRubricaCodeField(key), true, key);
+  for (const key of ["NOME_RUBRICA", "RUBRICA_NOME", "NOME"]) assert.equal(isRubricaCodeField(key), false, key);
+  assert.deepEqual(rubricaFieldValues(["RUBRICA_NUMERO", "NOME_RUBRICA"], { id: "r", code: "7", name: "Luz" }), {
+    RUBRICA_NUMERO: "7",
+    NOME_RUBRICA: "Luz",
+  });
 });

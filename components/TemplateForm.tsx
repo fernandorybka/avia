@@ -22,6 +22,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { GroupedCadastroSelectItems, GroupPicker } from "./CadastroGroups";
+import { SuggestInput } from "./shared/SuggestInput";
 import { listGroupNames } from "@/lib/cadastro-groups";
 import { staleFieldUpdates } from "@/lib/person-values";
 import {
@@ -34,6 +35,7 @@ import {
   formatLoaded,
   projectFieldValues,
   hasRubricaFields,
+  isRubricaCodeField,
   rubricaFieldValues,
   savedByDefault,
   type ProjectFill,
@@ -130,6 +132,11 @@ export function TemplateForm({ templateId, templateName, placeholders: initialPl
   const [rubricaId, setRubricaId] = useState("none");
   const rubrica = projectFill?.rubricas.find(r => r.id === rubricaId) ?? null;
   const offerRubricas = Boolean(projectFill?.rubricas.length) && hasRubricaFields(fieldKeys);
+  const rubricaSuggestions = (projectFill?.rubricas ?? []).map((r) => ({
+    value: r.id,
+    label: r.code ? `${r.code} · ${r.name}` : r.name,
+    current: r.id === rubricaId,
+  }));
   // The picked project's values for this model's fields; they win over what the person has saved
   const projectValues = useRef<Record<string, string>>({});
   /** A person's saved values with the project's on top. */
@@ -222,6 +229,17 @@ export function TemplateForm({ templateId, templateName, placeholders: initialPl
       editedKeys.current.delete(d.key);
     }
   }, [derived, getValues, setValue]);
+
+  /** A rubrica picked in its field: fills its code and name, even over what was typed. */
+  const pickRubrica = (id: string) => {
+    const picked = projectFill?.rubricas.find(r => r.id === id) ?? null;
+    for (const [key, value] of Object.entries(rubricaFieldValues(fieldKeys, picked))) {
+      editedKeys.current.delete(key);
+      setValue(key, value, { shouldValidate: Boolean(errors[key]) });
+    }
+    // Kept for the document: it stays when another person is loaded
+    setRubricaId(id);
+  };
 
   // The project this page was opened from: its data, fetched once
   const projectId = project?.id ?? null;
@@ -413,35 +431,6 @@ export function TemplateForm({ templateId, templateName, placeholders: initialPl
                 Campos do projeto e do proponente preenchidos com <strong className="text-foreground">{project.name}</strong>.
               </p>
             )}
-            {offerRubricas && projectFill && (
-              <div className="space-y-2 mt-4">
-                <Label htmlFor="rubrica-select" className="text-foreground font-semibold">
-                  Rubrica
-                </Label>
-                <Select
-                  value={rubricaId}
-                  onValueChange={(value) => {
-                    // Picking is explicit: it fills the rubrica fields even over what was typed
-                    const picked = projectFill.rubricas.find(r => r.id === value) ?? null;
-                    for (const key of Object.keys(rubricaFieldValues(fieldKeys, picked))) editedKeys.current.delete(key);
-                    setRubricaId(value);
-                  }}
-                >
-                  <SelectTrigger id="rubrica-select" className="w-full bg-background">
-                    <SelectValue placeholder="Selecione uma rubrica" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">-- Nenhuma --</SelectItem>
-                    <SelectSeparator />
-                    {projectFill.rubricas.map((r) => (
-                      <SelectItem key={r.id} value={r.id}>
-                        {r.code ? `${r.code} · ${r.name}` : r.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            )}
             <div className="space-y-2 mt-4">
               <Label htmlFor="group-picker" className="text-foreground font-semibold">
                 Agrupamento
@@ -465,6 +454,43 @@ export function TemplateForm({ templateId, templateName, placeholders: initialPl
                 const field = register(p.fieldKey);
                 const warning = errors[p.fieldKey] ? null : fieldWarning(kind, watchedValues[p.fieldKey] ?? "");
                 const isMissing = showMissing && !errors[p.fieldKey] && missing.includes(p.fieldKey);
+                const fieldProps = {
+                  id: p.fieldKey,
+                  placeholder: `Digite ${p.fieldKey.toLowerCase()}`,
+                  autoComplete: "off",
+                  ...field,
+                  ...inputProps(kind),
+                  onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
+                    editedKeys.current.add(p.fieldKey);
+                    if (hasMask(kind)) maskInput(event, kind);
+                    const result = field.onChange(event);
+                    followDerived(p.fieldKey, event.target.value);
+                    return result;
+                  },
+                  onBlur: (event: React.FocusEvent<HTMLInputElement>) => {
+                    const completed = completeOnBlur(kind, event.target.value);
+                    if (completed !== event.target.value) {
+                      setValue(p.fieldKey, completed);
+                      followDerived(p.fieldKey, completed);
+                    }
+                    return field.onBlur(event);
+                  },
+                  className: errors[p.fieldKey]
+                    ? "border-destructive focus-visible:ring-destructive"
+                    : isMissing
+                      ? "border-amber-500 bg-amber-500/5"
+                      : "border-input",
+                  onKeyDown: (event: React.KeyboardEvent<HTMLInputElement>) => {
+                    // Enter goes to the next empty field; it generates only when none is left
+                    if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
+                    const next = nextMissing(fieldKeys, getValues(), p.fieldKey);
+                    if (next) {
+                      event.preventDefault();
+                      setFocus(next);
+                    }
+                  },
+                  tabIndex: idx + 1,
+                };
                 return (
                 <div key={p.fieldKey} className="space-y-2 relative">
                   <div className="flex items-center justify-between">
@@ -484,45 +510,17 @@ export function TemplateForm({ templateId, templateName, placeholders: initialPl
                     </div>
                   </div>
                   
-                  <Input
-                    id={p.fieldKey}
-                    placeholder={`Digite ${p.fieldKey.toLowerCase()}`}
-                    autoComplete="off"
-                    {...field}
-                    {...inputProps(kind)}
-                    onChange={(event) => {
-                      editedKeys.current.add(p.fieldKey);
-                      if (hasMask(kind)) maskInput(event, kind);
-                      const result = field.onChange(event);
-                      followDerived(p.fieldKey, event.target.value);
-                      return result;
-                    }}
-                    onBlur={(event) => {
-                      const completed = completeOnBlur(kind, event.target.value);
-                      if (completed !== event.target.value) {
-                        setValue(p.fieldKey, completed);
-                        followDerived(p.fieldKey, completed);
-                      }
-                      return field.onBlur(event);
-                    }}
-                    className={
-                      errors[p.fieldKey]
-                        ? "border-destructive focus-visible:ring-destructive"
-                        : isMissing
-                          ? "border-amber-500 bg-amber-500/5"
-                          : "border-input"
-                    }
-                    onKeyDown={(event) => {
-                      // Enter goes to the next empty field; it generates only when none is left
-                      if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
-                      const next = nextMissing(fieldKeys, getValues(), p.fieldKey);
-                      if (next) {
-                        event.preventDefault();
-                        setFocus(next);
-                      }
-                    }}
-                    tabIndex={idx + 1}
-                  />
+                  {offerRubricas && isRubricaCodeField(p.fieldKey) ? (
+                    // The project's rubricas, offered while in the field; picking fills code and name
+                    <SuggestInput
+                      {...fieldProps}
+                      suggestions={rubricaSuggestions}
+                      onPick={pickRubrica}
+                      emptyText="Nenhuma rubrica encontrada."
+                    />
+                  ) : (
+                    <Input {...fieldProps} />
+                  )}
                   
                   {p.fieldKey === nameKey && nameChanged && selectedPerson && (
                     <fieldset className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 space-y-2 text-sm">

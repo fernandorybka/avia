@@ -24,8 +24,9 @@ const RUBRICA_CODE_FIELDS = ["RUBRICA", "RUBRICA_CODIGO", "RUBRICA_NUMERO"];
 const RUBRICA_NAME_FIELDS = ["NOME_RUBRICA", "RUBRICA_NOME"];
 
 /** Rubrica fields, by catalog key: what each takes from the picked rubrica. */
-const FROM_RUBRICA: Record<string, (rubrica: Rubrica) => string> = {
-  ...Object.fromEntries(RUBRICA_CODE_FIELDS.map((key) => [key, (rubrica: Rubrica) => rubrica.code ?? ""])),
+// A rubrica without a code leaves the code field as it is
+const FROM_RUBRICA: Record<string, (rubrica: Rubrica) => string | null> = {
+  ...Object.fromEntries(RUBRICA_CODE_FIELDS.map((key) => [key, (rubrica: Rubrica) => rubrica.code])),
   ...Object.fromEntries(RUBRICA_NAME_FIELDS.map((key) => [key, (rubrica: Rubrica) => rubrica.name])),
 };
 
@@ -52,8 +53,8 @@ export function rubricaFieldValues(fieldKeys: string[], rubrica: Rubrica | null)
   if (!rubrica) return {};
   const values: Record<string, string> = {};
   for (const fieldKey of fieldKeys) {
-    const fromRubrica = FROM_RUBRICA[resolveCanonicalWildcardKey(fieldKey)];
-    if (fromRubrica) values[fieldKey] = fromRubrica(rubrica);
+    const value = FROM_RUBRICA[resolveCanonicalWildcardKey(fieldKey)]?.(rubrica);
+    if (value != null) values[fieldKey] = value;
   }
   return values;
 }

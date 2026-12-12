@@ -36,6 +36,7 @@ import {
   projectFieldValues,
   hasRubricaFields,
   isRubricaCodeField,
+  isRubricaField,
   rubricaFieldValues,
   savedByDefault,
   type ProjectFill,
@@ -254,7 +255,8 @@ export function TemplateForm({ templateId, templateName, placeholders: initialPl
     return () => { active = false; };
   }, [projectId]);
 
-  // The project's data and the picked rubrica fill their fields; unpicking clears what it filled
+  // The project's data and the picked rubrica fill their fields. A rubrica is unpicked only by
+  // typing over it, so what it wrote stays; the project's own fields are cleared when it changes
   useEffect(() => {
     const values = projectFill
       ? { ...projectFieldValues(fieldKeys, projectFill), ...rubricaFieldValues(fieldKeys, rubrica) }
@@ -263,7 +265,7 @@ export function TemplateForm({ templateId, templateName, placeholders: initialPl
     projectValues.current = values;
     // Never over what was typed here: editedKeys is cleared whenever a person is shown
     for (const key of Object.keys(previous)) {
-      if (!(key in values) && !editedKeys.current.has(key)) setValue(key, "");
+      if (!(key in values) && !editedKeys.current.has(key) && !isRubricaField(key)) setValue(key, "");
     }
     const written: [string, string][] = [];
     for (const [key, value] of Object.entries(values)) {
@@ -462,6 +464,8 @@ export function TemplateForm({ templateId, templateName, placeholders: initialPl
                   ...inputProps(kind),
                   onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
                     editedKeys.current.add(p.fieldKey);
+                    // Typed over a picked rubrica: it no longer comes back when another person is loaded
+                    if (rubricaId !== "none" && isRubricaField(p.fieldKey)) setRubricaId("none");
                     if (hasMask(kind)) maskInput(event, kind);
                     const result = field.onChange(event);
                     followDerived(p.fieldKey, event.target.value);

@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useState, type ComponentProps } from "react";
+import { useEffect, useId, useState, type ComponentProps } from "react";
 import { Check } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
-import { matchesSearch } from "@/lib/search";
+import { matchesSearch, normalizeSearchText } from "@/lib/search";
 import { cn } from "@/lib/utils";
 
 export type Suggestion = {
@@ -20,11 +20,21 @@ type SuggestInputProps = ComponentProps<typeof Input> & {
   emptyText?: string;
 };
 
+/** The options matching what was typed, those starting with it first ("3" before "13"). */
+function filterSuggestions(suggestions: Suggestion[], query: string | null): Suggestion[] {
+  if (!query) return suggestions;
+  const start = normalizeSearchText(query);
+  const matching = suggestions.filter((s) => matchesSearch(s.label, query));
+  const startsWith = (s: Suggestion) => normalizeSearchText(s.label).startsWith(start);
+  return [...matching.filter(startsWith), ...matching.filter((s) => !startsWith(s))];
+}
+
 /**
  * A text field that offers a list while it has the focus, like SearchSelect but still
- * a field you can type anything into. Focusing shows every option; typing filters them
- * (any word, any part, accents ignored); ↑/↓ move, Enter or a click picks, Tab picks
- * the highlighted one if something was typed, Esc closes.
+ * a field you can type anything into. Focusing shows every option, none highlighted, so
+ * Enter and Tab behave as in any field; typing filters them (any word, any part, accents
+ * ignored) and highlights the best match. ↑/↓ move, Enter or a click picks, Tab picks
+ * the highlighted one if something was typed, Esc closes, a click on the field reopens.
  */
 export function SuggestInput({
   suggestions,
@@ -34,22 +44,32 @@ export function SuggestInput({
   onBlur,
   onChange,
   onKeyDown,
+  onClick,
+  id,
   ...inputProps
 }: SuggestInputProps) {
+  const autoId = useId();
+  const inputId = id ?? autoId;
+  const listId = `${inputId}-list`;
   const [open, setOpen] = useState(false);
   // What was typed since the list opened; null shows every option
   const [query, setQuery] = useState<string | null>(null);
-  const [highlighted, setHighlighted] = useState(0);
-  const visible = query ? suggestions.filter((s) => matchesSearch(s.label, query)) : suggestions;
-  const listId = `${inputProps.id ?? "suggest"}-list`;
+  // -1: none, so Enter is left to the form
+  const [highlighted, setHighlighted] = useState(-1);
+  const visible = filterSuggestions(suggestions, query);
+  const shown = open && suggestions.length > 0;
+  const optionId = (index: number) => `${listId}-${index}`;
+  const currentIndex = visible.findIndex((s) => s.current);
 
   useEffect(() => {
-    if (open) document.getElementById(`${listId}-${highlighted}`)?.scrollIntoView({ block: "nearest" });
-  }, [open, highlighted, listId]);
+    if (!shown) return;
+    const index = highlighted >= 0 ? highlighted : currentIndex;
+    if (index >= 0) document.getElementById(`${listId}-${index}`)?.scrollIntoView({ block: "nearest" });
+  }, [shown, highlighted, currentIndex, listId]);
 
   const openList = () => {
     setQuery(null);
-    setHighlighted(Math.max(0, suggestions.findIndex((s) => s.current)));
+    setHighlighted(-1);
     setOpen(true);
   };
 
@@ -57,30 +77,39 @@ export function SuggestInput({
     onPick(suggestion.value);
     setOpen(false);
     setQuery(null);
+    setHighlighted(-1);
   };
 
   return (
-    <Popover open={open && suggestions.length > 0} onOpenChange={setOpen}>
+    <Popover open={shown} onOpenChange={setOpen}>
       <PopoverAnchor asChild>
         <Input
           {...inputProps}
+          id={inputId}
           role="combobox"
-          aria-expanded={open}
-          aria-controls={listId}
+          aria-expanded={shown}
+          aria-controls={shown ? listId : undefined}
+          aria-activedescendant={shown && highlighted >= 0 ? optionId(highlighted) : undefined}
           aria-autocomplete="list"
           onFocus={(event) => {
             openList();
             onFocus?.(event);
+          }}
+          onClick={(event) => {
+            if (!open) openList();
+            onClick?.(event);
           }}
           onBlur={(event) => {
             setOpen(false);
             onBlur?.(event);
           }}
           onChange={(event) => {
-            setQuery(event.target.value);
-            setHighlighted(0);
-            setOpen(true);
+            // The field may reformat what was typed: filter on what it shows
             onChange?.(event);
+            const typed = event.target.value;
+            setQuery(typed);
+            setHighlighted(typed ? 0 : -1);
+            setOpen(true);
           }}
           onKeyDown={(event) => {
             if (!open) {
@@ -92,11 +121,17 @@ export function SuggestInput({
               onKeyDown?.(event);
               return;
             }
-            const current = visible[highlighted];
+            const current = highlighted >= 0 ? visible[highlighted] : undefined;
             if (event.key === "ArrowDown" || event.key === "ArrowUp") {
               event.preventDefault();
+              if (visible.length === 0) return;
+              // From none, start at the option the field holds, else at an end
+              if (highlighted < 0) {
+                setHighlighted(currentIndex >= 0 ? currentIndex : event.key === "ArrowDown" ? 0 : visible.length - 1);
+                return;
+              }
               const step = event.key === "ArrowDown" ? 1 : -1;
-              setHighlighted((h) => Math.min(Math.max(h + step, 0), Math.max(visible.length - 1, 0)));
+              setHighlighted(Math.min(Math.max(highlighted + step, 0), visible.length - 1));
               return;
             }
             if (event.key === "Enter" && current && !event.nativeEvent.isComposing) {
@@ -121,27 +156,27 @@ export function SuggestInput({
       <PopoverContent
         align="start"
         className="w-(--radix-popover-trigger-width) min-w-64 max-h-72 overflow-y-auto p-1"
-        // The field keeps the focus: the list only shows what can be picked
+        // The field keeps the focus: the list only shows what can be picked, and
+        // pressing on it (an option, the scrollbar) must not blur the field
+        onMouseDown={(event) => event.preventDefault()}
         onOpenAutoFocus={(event) => event.preventDefault()}
         onCloseAutoFocus={(event) => event.preventDefault()}
         onInteractOutside={(event) => {
-          if (event.target instanceof Node && document.getElementById(inputProps.id ?? "")?.contains(event.target)) {
+          if (event.target instanceof Node && document.getElementById(inputId)?.contains(event.target)) {
             event.preventDefault();
           }
         }}
       >
-        <ul id={listId} role="listbox">
-          {visible.length === 0 ? (
-            <li className="px-2 py-1.5 text-sm text-muted-foreground">{emptyText}</li>
-          ) : (
-            visible.map((suggestion, index) => (
+        {visible.length === 0 ? (
+          <p className="px-2 py-1.5 text-sm text-muted-foreground">{emptyText}</p>
+        ) : (
+          <ul id={listId} role="listbox">
+            {visible.map((suggestion, index) => (
               <li
                 key={suggestion.value}
-                id={`${listId}-${index}`}
+                id={optionId(index)}
                 role="option"
                 aria-selected={index === highlighted}
-                // Picking with the mouse must not take the focus from the field
-                onMouseDown={(event) => event.preventDefault()}
                 onClick={() => pick(suggestion)}
                 onMouseEnter={() => setHighlighted(index)}
                 className={cn(
@@ -152,9 +187,9 @@ export function SuggestInput({
                 <Check className={cn("size-4 shrink-0", suggestion.current ? "opacity-100" : "opacity-0")} />
                 <span>{suggestion.label}</span>
               </li>
-            ))
-          )}
-        </ul>
+            ))}
+          </ul>
+        )}
       </PopoverContent>
     </Popover>
   );

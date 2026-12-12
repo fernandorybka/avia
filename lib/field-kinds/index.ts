@@ -22,6 +22,7 @@ export {
   hasRubricaFields,
   isProjectField,
   isRubricaCodeField,
+  isRubricaField,
   projectFieldValues,
   rubricaFieldValues,
   type ProjectFill,

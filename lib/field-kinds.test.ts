@@ -343,7 +343,8 @@ test("rubrica fields: code and name of the picked rubrica", () => {
   assert.equal(hasRubricaFields(keys), true);
   assert.equal(hasRubricaFields(["NOME", "UNIDADE"]), false);
   assert.deepEqual(rubricaFieldValues(keys, rubrica), { RUBRICA: "1.2", NOME_RUBRICA: "Produtor / Coordenador de cena" });
-  assert.deepEqual(rubricaFieldValues(["RUBRICA"], { ...rubrica, code: null }), { RUBRICA: "" });
+  // No code: the code field keeps what it has, only the name is written
+  assert.deepEqual(rubricaFieldValues(keys, { ...rubrica, code: null }), { NOME_RUBRICA: "Produtor / Coordenador de cena" });
   // None picked: the fields are left to the person's saved values
   assert.deepEqual(rubricaFieldValues(keys, null), {});
   // Picked per document, so not kept with the person

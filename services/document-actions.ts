@@ -3,7 +3,7 @@
 import { randomUUID } from "node:crypto";
 import { revalidatePath, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
-import { eq, and, sql } from "drizzle-orm";
+import { eq, and, asc, ne, sql } from "drizzle-orm";
 import { auth } from "@clerk/nextjs/server";
 import { db } from "@/db";
 import {
@@ -11,7 +11,8 @@ import {
   templatePlaceholders,
   documentGenerations,
   documentGenerationValues,
-  cadastroGroupOrder
+  cadastroGroupOrder,
+  budgetItems,
 } from "@/db/schema";
 import { UserFacingError, type ActionResult } from "@/lib/action-result";
 import { assertTemplateFormatting, parseDocxPlaceholders } from "@/lib/docx-utils";
@@ -27,7 +28,7 @@ import { normalizeGroupName } from "@/lib/cadastro-groups";
 import { runAction } from "@/services/action-runner";
 import { isProjectSlug } from "@/lib/slug";
 import { ProjectAccessError, requireOwnedProject } from "@/lib/project-guard";
-import { decryptCents } from "@/services/project-services";
+import { decryptCents, decryptOptional } from "@/services/project-services";
 import type { ProjectFill } from "@/lib/field-kinds";
 
 const SCOPE = "documents";
@@ -506,23 +507,32 @@ export async function fetchProjectFillAction(projectId: string): Promise<ActionR
       throw error;
     });
 
-    let proponent: ProjectFill["proponent"] = null;
-    if (project.proponentGenerationId) {
-      // One round trip: the proponent and their values (none → one row with a null value)
-      const rows = await db
-        .select({ name: documentGenerations.name, value: documentGenerationValues })
-        .from(documentGenerations)
-        .leftJoin(documentGenerationValues, eq(documentGenerationValues.generationId, documentGenerations.id))
-        .where(and(eq(documentGenerations.id, project.proponentGenerationId), eq(documentGenerations.userId, userId)));
-      if (rows.length > 0) {
-        proponent = {
-          name: rows[0].name,
-          values: Object.fromEntries(
-            rows.flatMap(({ value }) => (value ? [[value.fieldKey, decryptFieldValue(value.fieldValue)]] : []))
-          ),
-        };
-      }
-    }
+    const [rows, rubricaRows] = await Promise.all([
+      // The proponent and their values in one round trip (none → one row with a null value)
+      project.proponentGenerationId
+        ? db
+            .select({ name: documentGenerations.name, value: documentGenerationValues })
+            .from(documentGenerations)
+            .leftJoin(documentGenerationValues, eq(documentGenerationValues.generationId, documentGenerations.id))
+            .where(and(eq(documentGenerations.id, project.proponentGenerationId), eq(documentGenerations.userId, userId)))
+        : Promise.resolve([]),
+      // The budget's rubricas, as ordered in the spreadsheet; removed ones are gone from the budget
+      db
+        .select({ id: budgetItems.id, code: budgetItems.code, name: budgetItems.name })
+        .from(budgetItems)
+        .where(and(eq(budgetItems.projectId, project.id), ne(budgetItems.status, "removed")))
+        .orderBy(asc(budgetItems.position)),
+    ]);
+
+    const proponent: ProjectFill["proponent"] =
+      rows.length > 0
+        ? {
+            name: rows[0].name,
+            values: Object.fromEntries(
+              rows.flatMap(({ value }) => (value ? [[value.fieldKey, decryptFieldValue(value.fieldValue)]] : []))
+            ),
+          }
+        : null;
 
     return {
       name: project.name,
@@ -531,6 +541,11 @@ export async function fetchProjectFillAction(projectId: string): Promise<ActionR
       identifier: project.identifier,
       approvedCents: project.approvedCents === null ? null : decryptCents(project.approvedCents),
       proponent,
+      rubricas: rubricaRows.map((row) => ({
+        id: row.id,
+        code: decryptOptional(row.code),
+        name: decryptFieldValue(row.name),
+      })),
     };
   });
 }

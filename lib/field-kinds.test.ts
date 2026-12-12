@@ -13,6 +13,8 @@ import {
   projectFieldValues,
   savedByDefault,
   extensoOf,
+  hasRubricaFields,
+  rubricaFieldValues,
   derivedFields,
   missingFields,
   nextMissing,
@@ -249,6 +251,7 @@ const fill = {
   identifier: "123/2026",
   approvedCents: 15_000_000,
   proponent: { name: "Amandinha Produções", values: { NOME: "Amandinha Produções", CNPJ: "11222333000181", CEI: "999" } },
+  rubricas: [],
 };
 
 test("projectFieldValues fills project and proponent fields", () => {
@@ -331,4 +334,17 @@ test("projectFieldValues leaves derived fields to their source", () => {
     proponent: { name: "X", values: { VALOR: "1500" } },
   });
   assert.deepEqual(values, { PROPONENTE_VALOR: "1500" });
+});
+
+test("rubrica fields: code and name of the picked rubrica", () => {
+  const rubrica = { id: "r1", code: "1.2", name: "Produtor / Coordenador de cena" };
+  const keys = ["NOME", "RUBRICA", "NOME_RUBRICA", "UNIDADE"];
+  assert.equal(hasRubricaFields(keys), true);
+  assert.equal(hasRubricaFields(["NOME", "UNIDADE"]), false);
+  assert.deepEqual(rubricaFieldValues(keys, rubrica), { RUBRICA: "1.2", NOME_RUBRICA: "Produtor / Coordenador de cena" });
+  assert.deepEqual(rubricaFieldValues(["RUBRICA"], { ...rubrica, code: null }), { RUBRICA: "" });
+  // None picked: the fields are left to the person's saved values
+  assert.deepEqual(rubricaFieldValues(keys, null), {});
+  // Kept with the person, as before
+  assert.equal(savedByDefault("RUBRICA"), true);
 });

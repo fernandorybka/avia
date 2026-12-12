@@ -12,7 +12,39 @@ export type ProjectFill = {
   approvedCents: number | null;
   /** The proponent picked in the Ficha: a person, with everything saved for them. */
   proponent: { name: string; values: Record<string, string> } | null;
+  /** The budget's rubricas, in the budget's order. */
+  rubricas: Rubrica[];
 };
+
+/** A line of the project's budget. */
+export type Rubrica = { id: string; code: string | null; name: string };
+
+/** Rubrica fields, by catalog key: what each takes from the picked rubrica. */
+const FROM_RUBRICA: Record<string, (rubrica: Rubrica) => string> = {
+  RUBRICA: (rubrica) => rubrica.code ?? "",
+  RUBRICA_CODIGO: (rubrica) => rubrica.code ?? "",
+  NOME_RUBRICA: (rubrica) => rubrica.name,
+  RUBRICA_NOME: (rubrica) => rubrica.name,
+};
+
+/** Whether the model has a field a rubrica fills, so picking one is worth offering. */
+export function hasRubricaFields(fieldKeys: string[]): boolean {
+  return fieldKeys.some((key) => resolveCanonicalWildcardKey(key) in FROM_RUBRICA);
+}
+
+/**
+ * The values a picked rubrica gives this model's fields. With none picked, nothing:
+ * the fields keep what the person has saved.
+ */
+export function rubricaFieldValues(fieldKeys: string[], rubrica: Rubrica | null): Record<string, string> {
+  if (!rubrica) return {};
+  const values: Record<string, string> = {};
+  for (const fieldKey of fieldKeys) {
+    const fromRubrica = FROM_RUBRICA[resolveCanonicalWildcardKey(fieldKey)];
+    if (fromRubrica) values[fieldKey] = fromRubrica(rubrica);
+  }
+  return values;
+}
 
 /**
  * Other names models use for the Ficha's fields. Kept here, not as catalog aliases:

@@ -33,6 +33,8 @@ import {
   fieldWarning,
   formatLoaded,
   projectFieldValues,
+  hasRubricaFields,
+  rubricaFieldValues,
   savedByDefault,
   type ProjectFill,
   hasMask,
@@ -124,10 +126,12 @@ export function TemplateForm({ templateId, templateName, placeholders: initialPl
   const savedValuesCache = useRef(new Map<string, Record<string, string>>());
   // Fields typed in since the current person was shown: a background update never overwrites them
   const editedKeys = useRef(new Set<string>());
-  const selectedProject = project?.id ?? "none";
+  const [projectFill, setProjectFill] = useState<ProjectFill | null>(null);
+  const [rubricaId, setRubricaId] = useState("none");
+  const rubrica = projectFill?.rubricas.find(r => r.id === rubricaId) ?? null;
+  const offerRubricas = Boolean(projectFill?.rubricas.length) && hasRubricaFields(fieldKeys);
   // The picked project's values for this model's fields; they win over what the person has saved
   const projectValues = useRef<Record<string, string>>({});
-  const projectFillCache = useRef(new Map<string, ProjectFill>());
   /** A person's saved values with the project's on top. */
   const withProject = (saved: Record<string, string>) => ({ ...saved, ...projectValues.current });
   // Only once the picked person's values are in: before that the fields hold the previous ones
@@ -219,48 +223,40 @@ export function TemplateForm({ templateId, templateName, placeholders: initialPl
     }
   }, [derived, getValues, setValue]);
 
-  // The picked project fills its fields; none clears what the previous one filled
+  // The project this page was opened from: its data, fetched once
+  const projectId = project?.id ?? null;
   useEffect(() => {
+    if (!projectId) return;
     let active = true;
-    // Never over what was typed here: editedKeys is cleared whenever a person is shown
-    const apply = (values: Record<string, string>) => {
-      const previous = projectValues.current;
-      projectValues.current = values;
-      for (const key of Object.keys(previous)) {
-        if (!(key in values) && !editedKeys.current.has(key)) setValue(key, "");
-      }
-      const written: [string, string][] = [];
-      for (const [key, value] of Object.entries(values)) {
-        if (editedKeys.current.has(key)) continue;
-        const formatted = formatLoaded(fieldKind(key), value);
-        setValue(key, formatted);
-        written.push([key, formatted]);
-      }
-      // After every field is set, so a derived field isn't cleared by a later one
-      for (const [key, value] of written) followDerived(key, value);
-    };
-
-    async function loadProject() {
-      if (selectedProject === "none") {
-        apply({});
-        return;
-      }
-      // Seen before on this page: fill now, and check the database below
-      const cached = projectFillCache.current.get(selectedProject);
-      if (cached) apply(projectFieldValues(fieldKeys, cached));
-
-      const result = await fetchProjectFillAction(selectedProject);
+    fetchProjectFillAction(projectId).then((result) => {
       if (!active) return;
-      if (!result.ok) {
-        toast.error(result.error);
-        return;
-      }
-      projectFillCache.current.set(selectedProject, result.data);
-      apply(projectFieldValues(fieldKeys, result.data));
-    }
-    loadProject();
+      if (result.ok) setProjectFill(result.data);
+      else toast.error(result.error);
+    });
     return () => { active = false; };
-  }, [selectedProject, fieldKeys, setValue, followDerived]);
+  }, [projectId]);
+
+  // The project's data and the picked rubrica fill their fields; unpicking clears what it filled
+  useEffect(() => {
+    const values = projectFill
+      ? { ...projectFieldValues(fieldKeys, projectFill), ...rubricaFieldValues(fieldKeys, rubrica) }
+      : {};
+    const previous = projectValues.current;
+    projectValues.current = values;
+    // Never over what was typed here: editedKeys is cleared whenever a person is shown
+    for (const key of Object.keys(previous)) {
+      if (!(key in values) && !editedKeys.current.has(key)) setValue(key, "");
+    }
+    const written: [string, string][] = [];
+    for (const [key, value] of Object.entries(values)) {
+      if (editedKeys.current.has(key)) continue;
+      const formatted = formatLoaded(fieldKind(key), value);
+      setValue(key, formatted);
+      written.push([key, formatted]);
+    }
+    // After every field is set, so a derived field isn't cleared by a later one
+    for (const [key, value] of written) followDerived(key, value);
+  }, [projectFill, rubrica, fieldKeys, setValue, followDerived]);
 
   const toggleSave = (fieldKey: string, value?: boolean) => {
     setShouldSaveMap(prev => ({
@@ -416,6 +412,35 @@ export function TemplateForm({ templateId, templateName, placeholders: initialPl
               <p className="mt-4 text-xs text-muted-foreground">
                 Campos do projeto e do proponente preenchidos com <strong className="text-foreground">{project.name}</strong>.
               </p>
+            )}
+            {offerRubricas && projectFill && (
+              <div className="space-y-2 mt-4">
+                <Label htmlFor="rubrica-select" className="text-foreground font-semibold">
+                  Rubrica
+                </Label>
+                <Select
+                  value={rubricaId}
+                  onValueChange={(value) => {
+                    // Picking is explicit: it fills the rubrica fields even over what was typed
+                    const picked = projectFill.rubricas.find(r => r.id === value) ?? null;
+                    for (const key of Object.keys(rubricaFieldValues(fieldKeys, picked))) editedKeys.current.delete(key);
+                    setRubricaId(value);
+                  }}
+                >
+                  <SelectTrigger id="rubrica-select" className="w-full bg-background">
+                    <SelectValue placeholder="Selecione uma rubrica" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">-- Nenhuma --</SelectItem>
+                    <SelectSeparator />
+                    {projectFill.rubricas.map((r) => (
+                      <SelectItem key={r.id} value={r.id}>
+                        {r.code ? `${r.code} · ${r.name}` : r.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
             )}
             <div className="space-y-2 mt-4">
               <Label htmlFor="group-picker" className="text-foreground font-semibold">

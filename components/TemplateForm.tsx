@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/select";
 import { GroupedCadastroSelectItems, GroupPicker } from "./CadastroGroups";
 import { listGroupNames } from "@/lib/cadastro-groups";
+import { staleFieldUpdates } from "@/lib/person-values";
 import {
   applyMask,
   completeOnBlur,
@@ -110,7 +111,10 @@ export function TemplateForm({ templateId, templateName, placeholders: initialPl
   const [loadedProfile, setLoadedProfile] = useState(selectedProfile);
   // Set when a person is picked in the list, so their first missing field gets the focus once loaded
   const focusFirstMissing = useRef(false);
-  const lastFocusedKey = useRef<string | null>(null);
+  // People already loaded on this page: picking one again shows them at once, then checks the database
+  const savedValuesCache = useRef(new Map<string, Record<string, string>>());
+  // Fields typed in since the current person was shown: a background update never overwrites them
+  const editedKeys = useRef(new Set<string>());
   // Only once the picked person's values are in: before that the fields hold the previous ones
   const showMissing = selectedProfile !== "new" && loadedProfile === selectedProfile;
   const missing = missingFields(fieldKeys, watchedValues);
@@ -127,16 +131,12 @@ export function TemplateForm({ templateId, templateName, placeholders: initialPl
         setLoadedProfile("new");
       } else {
         const generation = pastGenerations.find(g => g.id === selectedProfile);
-        if (generation && active) {
-          const result = await fetchGenerationValuesAction(generation.id);
-          if (!active) return;
-          if (!result.ok) {
-            toast.error(result.error);
-            return;
-          }
-          const saved = Object.fromEntries(result.data.map(v => [v.fieldKey, v.fieldValue]));
+        if (!generation || !active) return;
+
+        const showPerson = (saved: Record<string, string>) => {
           const loaded = withFieldDefaults(fieldKeys, saved, new Date());
           reset(loaded);
+          editedKeys.current.clear();
           setLoadedProfile(generation.id);
           // Picked from the list: start where something is missing
           if (focusFirstMissing.current) {
@@ -148,12 +148,38 @@ export function TemplateForm({ templateId, templateName, placeholders: initialPl
               else document.getElementById("profile-select")?.focus();
             });
           }
+        };
+
+        // Seen before on this page: show it now, and check the database below
+        const cached = savedValuesCache.current.get(generation.id);
+        if (cached) showPerson(cached);
+
+        const result = await fetchGenerationValuesAction(generation.id);
+        if (!active) return;
+        if (!result.ok) {
+          toast.error(result.error);
+          return;
         }
+        const fresh = Object.fromEntries(result.data.map(v => [v.fieldKey, v.fieldValue]));
+        savedValuesCache.current.set(generation.id, fresh);
+        if (!cached) {
+          showPerson(fresh);
+          return;
+        }
+        // Changed elsewhere meanwhile (e.g. in Pessoas): bring up to date what wasn't typed over here
+        const today = new Date();
+        const updates = staleFieldUpdates(
+          fieldKeys,
+          withFieldDefaults(fieldKeys, cached, today),
+          withFieldDefaults(fieldKeys, fresh, today),
+          editedKeys.current,
+        );
+        for (const [key, value] of Object.entries(updates)) setValue(key, value);
       }
     }
     loadValues();
     return () => { active = false; };
-  }, [selectedProfile, pastGenerations, fieldKeys, reset, setFocus]);
+  }, [selectedProfile, pastGenerations, fieldKeys, reset, setFocus, setValue]);
 
   const toggleSave = (fieldKey: string, value?: boolean) => {
     setShouldSaveMap(prev => ({
@@ -234,9 +260,10 @@ export function TemplateForm({ templateId, templateName, placeholders: initialPl
       
       // Sync form with actually saved values to clear non-saved inputs
       const saved = await fetchGenerationValuesAction(generationId);
-      const savedValues = saved.ok ? saved.data : [];
+      const savedValues = Object.fromEntries((saved.ok ? saved.data : []).map(v => [v.fieldKey, v.fieldValue]));
+      if (saved.ok) savedValuesCache.current.set(generationId, savedValues);
       // Fields not saved go blank, except dates, which come back as today
-      reset(withFieldDefaults(fieldKeys, Object.fromEntries(savedValues.map(v => [v.fieldKey, v.fieldValue])), new Date()));
+      reset(withFieldDefaults(fieldKeys, savedValues, new Date()));
       setSelectedProfile(generationId);
       
       router.refresh();
@@ -320,33 +347,7 @@ export function TemplateForm({ templateId, templateName, placeholders: initialPl
             </div>
           </div>
 
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-6" autoComplete="off" noValidate>
-            {showMissing && selectedPerson && (
-              missing.length > 0 ? (
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm">
-                  <p className="text-foreground">
-                    {missing.length === 1 ? "Falta 1 campo" : `Faltam ${missing.length} campos`} para{" "}
-                    <strong>{selectedPerson.name}</strong>
-                  </p>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      const next = nextMissing(fieldKeys, getValues(), lastFocusedKey.current ?? undefined);
-                      if (next) setFocus(next);
-                    }}
-                  >
-                    Ir para o próximo
-                  </Button>
-                </div>
-              ) : (
-                <p className="flex items-center gap-2 rounded-lg border border-border bg-muted/50 p-3 text-sm text-muted-foreground">
-                  <CheckCircle2 className="size-4" />
-                  Tudo preenchido
-                </p>
-              )
-            )}
+          <form onSubmit={(event) => handleSubmit(onSubmit)(event)} className="space-y-6" autoComplete="off" noValidate>
             <div className="grid sm:grid-cols-2 gap-6">
               {placeholders.map((p, idx) => {
                 const kind = kinds[p.fieldKey];
@@ -376,6 +377,7 @@ export function TemplateForm({ templateId, templateName, placeholders: initialPl
                     {...field}
                     {...inputProps(kind)}
                     onChange={(event) => {
+                      editedKeys.current.add(p.fieldKey);
                       if (hasMask(kind)) maskInput(event, kind);
                       return field.onChange(event);
                     }}
@@ -391,9 +393,6 @@ export function TemplateForm({ templateId, templateName, placeholders: initialPl
                           ? "border-amber-500 bg-amber-500/5"
                           : "border-input"
                     }
-                    onFocus={() => {
-                      lastFocusedKey.current = p.fieldKey;
-                    }}
                     onKeyDown={(event) => {
                       // Enter goes to the next empty field; it generates only when none is left
                       if (event.key !== "Enter" || event.nativeEvent.isComposing) return;

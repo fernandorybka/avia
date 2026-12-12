@@ -19,7 +19,11 @@ const SCALES: { singular: string; plural: string }[] = [
   { singular: "mil", plural: "mil" },
   { singular: "milhão", plural: "milhões" },
   { singular: "bilhão", plural: "bilhões" },
+  { singular: "trilhão", plural: "trilhões" },
 ];
+
+/** Larger amounts aren't written out: beyond this, cents lose precision as numbers. */
+export const MAX_EXTENSO_CENTS = Number.MAX_SAFE_INTEGER;
 
 /** 1–999: "cem", "cento e um", "duzentos e trinta e quatro". */
 function upTo999(n: number): string {
@@ -64,7 +68,7 @@ export function valorPorExtenso(cents: number): string {
   if (reais > 0 || centavos === 0) {
     // "um milhão de reais", but "um milhão e mil reais"
     const of = reais >= 1_000_000 && reais % 1_000_000 === 0 ? " de" : "";
-    parts.push(`${wholeNumber(reais)}${of} ${reais === 1 || reais === 0 ? "real" : "reais"}`);
+    parts.push(`${wholeNumber(reais)}${of} ${reais === 1 ? "real" : "reais"}`);
   }
   if (centavos > 0) parts.push(`${wholeNumber(centavos)} ${centavos === 1 ? "centavo" : "centavos"}`);
   return parts.join(" e ");

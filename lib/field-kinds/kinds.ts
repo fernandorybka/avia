@@ -5,9 +5,7 @@ import { looksLikeEmail } from "./email";
 import { patternMask } from "./mask";
 import type { FieldKind, FieldKindSpec } from "./types";
 import { completeValor, formatLoadedValor, valorMask } from "./valor";
-import { parseAmountToCents } from "@/lib/money";
-import { valorPorExtenso } from "./extenso";
-import { proponentFieldOf } from "./project";
+import { proponentFieldOf } from "./proponent";
 
 /**
  * Which kind a field is, from its wildcard key. Keys go through the catalog first,
@@ -17,7 +15,11 @@ export function fieldKind(fieldKey: string): FieldKind {
   const key = resolveCanonicalWildcardKey(fieldKey);
   // The proponent's CPF is a CPF: PROPONENTE_CPF and CPF_PROPONENTE take the kind of CPF
   const proponentField = proponentFieldOf(key);
-  if (proponentField) return fieldKind(proponentField);
+  if (proponentField) {
+    const kind = fieldKind(proponentField);
+    // The proponent's DATA is a date of theirs, not today's
+    return KIND_SPECS[kind].today ? "texto" : kind;
+  }
   return KIND_RULES.find((rule) => rule.matches(key))?.kind ?? "texto";
 }
 
@@ -39,7 +41,7 @@ const KIND_RULES: { kind: FieldKind; matches: (key: string) => boolean }[] = [
   { kind: "cep", matches: (key) => key === "CEP" || key.endsWith("_CEP") },
   { kind: "telefone", matches: oneOf("TELEFONE") },
   { kind: "email", matches: oneOf("EMAIL") },
-  { kind: "valor", matches: oneOf("PROJETO_VALOR") },
+  { kind: "valor", matches: oneOf("PROJETO_VALOR", "PROJETO_VALOR_APROVADO") },
   // VALOR, VALOR_TOTAL, VALOR_CACHE…, but not the amount written out (VALOR_EXTENSO)
   { kind: "valor", matches: (key) => (key === "VALOR" || key.startsWith("VALOR_")) && !key.endsWith("_EXTENSO") },
 ];
@@ -145,24 +147,3 @@ export const KIND_SPECS: Record<FieldKind, FieldKindSpec> = {
   texto: {},
 };
 
-/** A field whose value is written from another one of the same model. */
-export type DerivedField = { key: string; from: string };
-
-/**
- * The fields of a model that are written from another: X_EXTENSO from the valor
- * field X, when the model has both. They stay editable; the form decides when to
- * stop following (see TemplateForm).
- */
-export function derivedFields(fieldKeys: string[]): DerivedField[] {
-  return fieldKeys.flatMap((key) => {
-    if (!key.endsWith("_EXTENSO")) return [];
-    const from = key.slice(0, -"_EXTENSO".length);
-    return fieldKeys.includes(from) && fieldKind(from) === "valor" ? [{ key, from }] : [];
-  });
-}
-
-/** The amount in `valor` written out, or null when it isn't an amount ("a combinar", empty). */
-export function extensoOf(valor: string): string | null {
-  const cents = valor.trim() ? parseAmountToCents(valor) : null;
-  return cents === null ? null : valorPorExtenso(cents);
-}

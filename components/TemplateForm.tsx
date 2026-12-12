@@ -28,7 +28,7 @@ import {
   applyMask,
   completeOnBlur,
   derivedFields,
-  extensoOf,
+  derivedValue,
   fieldKind,
   fieldWarning,
   formatLoaded,
@@ -190,11 +190,17 @@ export function TemplateForm({ templateId, templateName, placeholders: initialPl
           editedKeys.current,
         );
         for (const [key, value] of Object.entries(updates)) setValue(key, value);
+        // A derived field follows what its source shows now, which may be what was typed here
+        for (const d of derived) {
+          if (editedKeys.current.has(d.key)) continue;
+          const text = derivedValue(d.key, getValues(d.from) ?? "");
+          if (text !== null) setValue(d.key, text);
+        }
       }
     }
     loadValues();
     return () => { active = false; };
-  }, [selectedProfile, pastGenerations, fieldKeys, reset, setFocus, setValue]);
+  }, [selectedProfile, pastGenerations, fieldKeys, derived, reset, setFocus, setValue, getValues]);
 
   /**
    * Rewrites the fields that follow `fieldKey` (its amount written out) from its new value.
@@ -205,7 +211,7 @@ export function TemplateForm({ templateId, templateName, placeholders: initialPl
     for (const d of derived) {
       if (d.from !== fieldKey) continue;
       if (editedKeys.current.has(d.key) && getValues(d.key)?.trim()) continue;
-      const text = value.trim() ? extensoOf(value) : "";
+      const text = value.trim() ? derivedValue(d.key, value) : "";
       if (text === null) continue;
       setValue(d.key, text);
       // Written by us now, not by hand: it keeps following
@@ -216,28 +222,32 @@ export function TemplateForm({ templateId, templateName, placeholders: initialPl
   // The picked project fills its fields; none clears what the previous one filled
   useEffect(() => {
     let active = true;
-    const apply = (values: Record<string, string>, keepEdited: boolean) => {
+    // Never over what was typed here: editedKeys is cleared whenever a person is shown
+    const apply = (values: Record<string, string>) => {
       const previous = projectValues.current;
       projectValues.current = values;
       for (const key of Object.keys(previous)) {
         if (!(key in values) && !editedKeys.current.has(key)) setValue(key, "");
       }
+      const written: [string, string][] = [];
       for (const [key, value] of Object.entries(values)) {
-        if (keepEdited && editedKeys.current.has(key)) continue;
+        if (editedKeys.current.has(key)) continue;
         const formatted = formatLoaded(fieldKind(key), value);
         setValue(key, formatted);
-        followDerived(key, formatted);
+        written.push([key, formatted]);
       }
+      // After every field is set, so a derived field isn't cleared by a later one
+      for (const [key, value] of written) followDerived(key, value);
     };
 
     async function loadProject() {
       if (selectedProject === "none") {
-        apply({}, false);
+        apply({});
         return;
       }
       // Seen before on this page: fill now, and check the database below
       const cached = projectFillCache.current.get(selectedProject);
-      if (cached) apply(projectFieldValues(fieldKeys, cached), false);
+      if (cached) apply(projectFieldValues(fieldKeys, cached));
 
       const result = await fetchProjectFillAction(selectedProject);
       if (!active) return;
@@ -246,7 +256,7 @@ export function TemplateForm({ templateId, templateName, placeholders: initialPl
         return;
       }
       projectFillCache.current.set(selectedProject, result.data);
-      apply(projectFieldValues(fieldKeys, result.data), Boolean(cached));
+      apply(projectFieldValues(fieldKeys, result.data));
     }
     loadProject();
     return () => { active = false; };

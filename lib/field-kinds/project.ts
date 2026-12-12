@@ -1,5 +1,7 @@
 import { centsToInput } from "@/lib/money";
 import { resolveCanonicalWildcardKey } from "@/lib/wildcard-catalog";
+import { derivedFields } from "./derived";
+import { proponentFieldOf } from "./proponent";
 
 /** What a project offers to a document: its Ficha and its proponent's saved fields. */
 export type ProjectFill = {
@@ -11,6 +13,28 @@ export type ProjectFill = {
   /** The proponent picked in the Ficha: a person, with everything saved for them. */
   proponent: { name: string; values: Record<string, string> } | null;
 };
+
+/**
+ * Other names models use for the Ficha's fields. Kept here, not as catalog aliases:
+ * those would rename keys of models and saved values everywhere.
+ */
+const PROJECT_FIELD_NAMES: Record<string, string> = {
+  EDITAL: "PROJETO_EDITAL",
+  LEI: "PROJETO_EDITAL",
+  PROJETO_LEI: "PROJETO_EDITAL",
+  PRONAC: "PROJETO_NUMERO",
+  PROCESSO: "PROJETO_NUMERO",
+  PROJETO_PRONAC: "PROJETO_NUMERO",
+  PROJETO_PROCESSO: "PROJETO_NUMERO",
+  VALOR_APROVADO: "PROJETO_VALOR",
+  PROJETO_VALOR_APROVADO: "PROJETO_VALOR",
+};
+
+/** The catalog key of a field, with the project's own names resolved. */
+function projectKeyOf(fieldKey: string): string {
+  const key = resolveCanonicalWildcardKey(fieldKey);
+  return PROJECT_FIELD_NAMES[key] ?? key;
+}
 
 /** The Ficha's fields, by catalog key. */
 const FROM_PROJECT: Record<string, (fill: ProjectFill) => string | null> = {
@@ -25,22 +49,12 @@ const FROM_PROJECT: Record<string, (fill: ProjectFill) => string | null> = {
 };
 
 /**
- * The proponent's own field a key asks for: PROPONENTE_CPF and CPF_PROPONENTE are
- * the proponent's CPF. Null when the key isn't about the proponent.
- */
-export function proponentFieldOf(fieldKey: string): string | null {
-  const key = resolveCanonicalWildcardKey(fieldKey);
-  if (key.startsWith("PROPONENTE_")) return key.slice("PROPONENTE_".length) || null;
-  if (key.endsWith("_PROPONENTE")) return key.slice(0, -"_PROPONENTE".length) || null;
-  return null;
-}
-
-/**
  * Fields that belong to the project rather than to the person the document is about:
- * not saved with the person by default.
+ * not saved with the person by default. Any PROJETO_* counts, including ones the
+ * project doesn't fill (PROJETO_DESCRICAO): they are about the project all the same.
  */
 export function isProjectField(fieldKey: string): boolean {
-  const key = resolveCanonicalWildcardKey(fieldKey);
+  const key = projectKeyOf(fieldKey);
   return key === "PROJETO" || key.startsWith("PROJETO_") || key === "PROPONENTE" || proponentFieldOf(key) !== null;
 }
 
@@ -51,8 +65,11 @@ export function isProjectField(fieldKey: string): boolean {
  */
 export function projectFieldValues(fieldKeys: string[], fill: ProjectFill): Record<string, string> {
   const values: Record<string, string> = {};
+  const written = new Set(derivedFields(fieldKeys).map((d) => d.key));
   for (const fieldKey of fieldKeys) {
-    const key = resolveCanonicalWildcardKey(fieldKey);
+    // Written from its source field (PROJETO_VALOR_EXTENSO from PROJETO_VALOR), not from the project
+    if (written.has(fieldKey)) continue;
+    const key = projectKeyOf(fieldKey);
     const fromProject = FROM_PROJECT[key];
     if (fromProject) {
       values[fieldKey] = fromProject(fill) ?? "";

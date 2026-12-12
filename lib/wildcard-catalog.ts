@@ -20,10 +20,12 @@ const CATALOG: CatalogItem[] = [
   { key: "FUNCAO", aliases: ["CARGO"] },
   { key: "PROJETO", aliases: [] },
   { key: "PROJETO_NOME", aliases: [] },
-  { key: "PROJETO_EDITAL", aliases: ["EDITAL", "LEI", "PROJETO_LEI"] },
+  // Their other names (EDITAL, PRONAC…) are read only by the project fill (lib/field-kinds/project.ts):
+  // aliases here would rewrite the keys of models and saved values already in use
+  { key: "PROJETO_EDITAL", aliases: [] },
   { key: "PROJETO_ANO", aliases: [] },
-  { key: "PROJETO_NUMERO", aliases: ["PRONAC", "PROCESSO", "PROJETO_PRONAC", "PROJETO_PROCESSO"] },
-  { key: "PROJETO_VALOR", aliases: ["VALOR_APROVADO", "PROJETO_VALOR_APROVADO"] },
+  { key: "PROJETO_NUMERO", aliases: [] },
+  { key: "PROJETO_VALOR", aliases: [] },
   { key: "PROPONENTE", aliases: [] },
   { key: "PROPONENTE_NOME", aliases: [] },
   { key: "CIDADE", aliases: ["MUNICIPIO", "MUNICÍPIO"] },

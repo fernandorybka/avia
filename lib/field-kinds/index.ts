@@ -4,16 +4,19 @@
  * formatted as typed, and some values get a non-blocking warning.
  *
  * To teach the form a new kind of field: add it to `FieldKind` (types.ts), add a rule
- * for its keys to `KIND_RULES` and describe it in `KIND_SPECS` (kinds.ts). Neither
- * the functions below nor the form need any change.
+ * for its keys to `KIND_RULES` and describe it in `KIND_SPECS` (kinds.ts). A field
+ * written from another (VALOR_EXTENSO) is a rule in `DERIVED_RULES` (derived.ts).
+ * Neither the functions below nor the form need any change.
  */
 import { applyMaskTo } from "./mask";
 import { isProjectField } from "./project";
-import { derivedFields, extensoOf, fieldKind, KIND_SPECS } from "./kinds";
+import { fieldKind, KIND_SPECS } from "./kinds";
+import { derivedFields, derivedSourceOf, derivedValue } from "./derived";
 import type { Edit, FieldKind, InputProps, MaskResult } from "./types";
 
 export type { Edit, FieldKind, InputProps, MaskResult } from "./types";
-export { derivedFields, extensoOf, fieldKind, type DerivedField } from "./kinds";
+export { fieldKind } from "./kinds";
+export { derivedFields, derivedValue, extensoOf, type DerivedField } from "./derived";
 export { valorPorExtenso } from "./extenso";
 export { isProjectField, projectFieldValues, type ProjectFill } from "./project";
 export { missingFields, nextMissing } from "./missing";
@@ -30,10 +33,10 @@ export function isDateKind(kind: FieldKind): boolean {
  */
 export function savedByDefault(fieldKey: string): boolean {
   if (isProjectField(fieldKey)) return false;
-  const writtenOutOf = fieldKey.endsWith("_EXTENSO") ? fieldKey.slice(0, -"_EXTENSO".length) : null;
-  const kind = fieldKind(writtenOutOf ?? fieldKey);
-  if (writtenOutOf && kind !== "valor") return true;
-  return KIND_SPECS[kind].savedByDefault ?? true;
+  // A derived field (VALOR_EXTENSO) is saved like the field it is written from
+  const source = derivedSourceOf(fieldKey);
+  if (source) return savedByDefault(source);
+  return KIND_SPECS[fieldKind(fieldKey)].savedByDefault ?? true;
 }
 
 /** Today's value for a date field; null for any other kind. */
@@ -92,7 +95,7 @@ export function withFieldDefaults(
     result[key] = todayValue(kind, today) ?? formatLoaded(kind, values[key] ?? "");
   }
   for (const { key, from } of derivedFields(fieldKeys)) {
-    result[key] = extensoOf(result[from]) ?? result[key];
+    result[key] = derivedValue(key, result[from]) ?? result[key];
   }
   return result;
 }

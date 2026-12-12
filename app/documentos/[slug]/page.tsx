@@ -7,7 +7,7 @@ import { connection } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import { getTemplateWithDetails } from "@/services/template-services";
 import { isProjectSlug } from "@/lib/slug";
-import { requireOwnedProjectBySlugForRender } from "@/lib/project-guard";
+import { ProjectAccessError, requireOwnedProjectBySlugForRender } from "@/lib/project-guard";
 import { projectTemplateTargetId } from "@/lib/favorites";
 
 type ModeloPageProps = {
@@ -34,7 +34,10 @@ export default async function ModeloPage({ params, searchParams }: ModeloPagePro
     projectSlug
       ? requireOwnedProjectBySlugForRender(projectSlug).then(
           ({ project }) => ({ id: project.id, name: project.name }),
-          () => null
+          (error: unknown) => {
+            if (error instanceof ProjectAccessError) return null;
+            throw error;
+          }
         )
       : null,
   ]);

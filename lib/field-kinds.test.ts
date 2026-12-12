@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { resolveCanonicalWildcardKey } from "./wildcard-catalog";
 import {
   applyMask,
   completeOnBlur,
@@ -11,6 +12,7 @@ import {
   isProjectField,
   projectFieldValues,
   savedByDefault,
+  extensoOf,
   derivedFields,
   missingFields,
   nextMissing,
@@ -197,7 +199,7 @@ test("missingFields and nextMissing", () => {
 
 test("valorPorExtenso", () => {
   const cases: [number, string][] = [
-    [0, "zero real"],
+    [0, "zero reais"],
     [1, "um centavo"],
     [50, "cinquenta centavos"],
     [100, "um real"],
@@ -291,4 +293,42 @@ test("savedByDefault: what changes every document starts unsaved", () => {
   for (const key of ["DIA", "MES_ATUAL", "DATA", "VALOR", "VALOR_TOTAL", "VALOR_PAGAMENTO_EXTENSO", "PROJETO_NOME", "CEI_PROPONENTE"]) {
     assert.equal(savedByDefault(key), false, key);
   }
+});
+
+test("project names stay out of the global catalog", () => {
+  // Renaming them globally would rewrite keys of models and saved values already in use
+  for (const key of ["EDITAL", "LEI", "PRONAC", "PROCESSO", "VALOR_APROVADO"]) {
+    assert.equal(resolveCanonicalWildcardKey(key), key);
+  }
+  assert.deepEqual(projectFieldValues(["EDITAL", "LEI", "PRONAC", "PROCESSO", "VALOR_APROVADO"], fill), {
+    EDITAL: "SIC 2026",
+    LEI: "SIC 2026",
+    PRONAC: "123/2026",
+    PROCESSO: "123/2026",
+    VALOR_APROVADO: "150.000,00",
+  });
+  assert.equal(isProjectField("EDITAL"), true);
+});
+
+test("valorPorExtenso: trillions, and amounts too large are not written", () => {
+  assert.equal(valorPorExtenso(100_000_000_000_000), "um trilhão de reais");
+  assert.equal(extensoOf("9.999.999.999.999.999.999,00"), null);
+});
+
+test("proponent date fields are not today's date", () => {
+  assert.equal(fieldKind("PROPONENTE_DATA"), "texto");
+  assert.equal(fieldKind("ANO_PROPONENTE"), "texto");
+  assert.equal(savedByDefault("PROPONENTE_DATA"), false);
+});
+
+test("derivedFields matches catalog aliases of the source", () => {
+  assert.deepEqual(derivedFields(["PROJETO_VALOR", "PROJETO_VALOR_EXTENSO"]), [{ key: "PROJETO_VALOR_EXTENSO", from: "PROJETO_VALOR" }]);
+});
+
+test("projectFieldValues leaves derived fields to their source", () => {
+  const values = projectFieldValues(["PROPONENTE_VALOR", "PROPONENTE_VALOR_EXTENSO"], {
+    ...fill,
+    proponent: { name: "X", values: { VALOR: "1500" } },
+  });
+  assert.deepEqual(values, { PROPONENTE_VALOR: "1500" });
 });

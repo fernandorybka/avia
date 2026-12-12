@@ -23,6 +23,17 @@ import {
 } from "@/components/ui/select";
 import { GroupedCadastroSelectItems, GroupPicker } from "./CadastroGroups";
 import { listGroupNames } from "@/lib/cadastro-groups";
+import {
+  applyMask,
+  completeOnBlur,
+  fieldKind,
+  fieldWarning,
+  hasMask,
+  isDateKind,
+  withFieldDefaults,
+  type Deleting,
+  type FieldKind,
+} from "@/lib/field-kinds";
 
 interface Placeholder {
   fieldKey: string;
@@ -49,13 +60,19 @@ export function TemplateForm({ templateId, templateName, placeholders: initialPl
       return 0;
     });
   }, [initialPlaceholders]);
+  const fieldKeys = useMemo(() => placeholders.map(p => p.fieldKey), [placeholders]);
+  const kinds = useMemo(
+    () => Object.fromEntries(fieldKeys.map(key => [key, fieldKind(key)])) as Record<string, FieldKind>,
+    [fieldKeys],
+  );
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [selectedProfile, setSelectedProfile] = useState<string>("new");
   const [nameChange, setNameChange] = useState<"rename" | "new">("rename");
   const [groupName, setGroupName] = useState<string | null>(null);
   const groupNames = useMemo(() => listGroupNames(pastGenerations, groupOrder), [pastGenerations, groupOrder]);
   const [shouldSaveMap, setShouldSaveMap] = useState<Record<string, boolean>>(() => {
-    return placeholders.reduce((acc, p) => ({ ...acc, [p.fieldKey]: true }), {});
+    // Today's date belongs to this document, not to the person
+    return Object.fromEntries(fieldKeys.map(key => [key, !isDateKind(fieldKind(key))]));
   });
 
   const schemaShape: Record<string, z.ZodString> = {};
@@ -66,10 +83,11 @@ export function TemplateForm({ templateId, templateName, placeholders: initialPl
   const schema = z.object(schemaShape);
   type FormData = z.infer<typeof schema>;
 
-  const { register, handleSubmit, reset, control, formState: { errors } } = useForm<FormData>({
+  const { register, handleSubmit, reset, setValue, control, formState: { errors } } = useForm<FormData>({
     resolver: zodResolver(schema),
-    defaultValues: placeholders.reduce((acc, p) => ({ ...acc, [p.fieldKey]: "" }), {}),
+    defaultValues: withFieldDefaults(fieldKeys, {}, new Date()),
   });
+  const watchedValues = useWatch({ control }) as Record<string, string | undefined>;
 
   // Picking a cadastro brings its level along; a blank form starts without one
   // (adjusted during render, not in an effect)
@@ -96,7 +114,7 @@ export function TemplateForm({ templateId, templateName, placeholders: initialPl
     let active = true;
     async function loadValues() {
       if (selectedProfile === "new") {
-        reset(placeholders.reduce((acc, p) => ({ ...acc, [p.fieldKey]: "" }), {}));
+        reset(withFieldDefaults(fieldKeys, {}, new Date()));
         setLoadedProfile("new");
       } else {
         const generation = pastGenerations.find(g => g.id === selectedProfile);
@@ -107,25 +125,15 @@ export function TemplateForm({ templateId, templateName, placeholders: initialPl
             toast.error(result.error);
             return;
           }
-          const values = result.data;
-          const newValues: Record<string, string> = {};
-          
-          // Ensure all template placeholders are cleared before filling from DB
-          placeholders.forEach(p => {
-            newValues[p.fieldKey] = "";
-          });
-
-          values.forEach(v => {
-            newValues[v.fieldKey] = v.fieldValue;
-          });
-          reset(newValues);
+          const saved = Object.fromEntries(result.data.map(v => [v.fieldKey, v.fieldValue]));
+          reset(withFieldDefaults(fieldKeys, saved, new Date()));
           setLoadedProfile(generation.id);
         }
       }
     }
     loadValues();
     return () => { active = false; };
-  }, [selectedProfile, pastGenerations, placeholders, reset]);
+  }, [selectedProfile, pastGenerations, fieldKeys, reset]);
 
   const toggleSave = (fieldKey: string, value?: boolean) => {
     setShouldSaveMap(prev => ({
@@ -207,14 +215,8 @@ export function TemplateForm({ templateId, templateName, placeholders: initialPl
       // Sync form with actually saved values to clear non-saved inputs
       const saved = await fetchGenerationValuesAction(generationId);
       const savedValues = saved.ok ? saved.data : [];
-      const syncedData: Record<string, string> = {};
-      
-      // Initialize all placeholders to empty first (to clear non-saved ones)
-      placeholders.forEach(p => syncedData[p.fieldKey] = "");
-      // Then fill from DB
-      savedValues.forEach(v => syncedData[v.fieldKey] = v.fieldValue);
-      
-      reset(syncedData);
+      // Fields not saved go blank, except dates, which come back as today
+      reset(withFieldDefaults(fieldKeys, Object.fromEntries(savedValues.map(v => [v.fieldKey, v.fieldValue])), new Date()));
       setSelectedProfile(generationId);
       
       router.refresh();
@@ -289,7 +291,11 @@ export function TemplateForm({ templateId, templateName, placeholders: initialPl
 
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-6" autoComplete="off">
             <div className="grid sm:grid-cols-2 gap-6">
-              {placeholders.map((p, idx) => (
+              {placeholders.map((p, idx) => {
+                const kind = kinds[p.fieldKey];
+                const field = register(p.fieldKey);
+                const warning = errors[p.fieldKey] ? null : fieldWarning(kind, watchedValues[p.fieldKey] ?? "");
+                return (
                 <div key={p.fieldKey} className="space-y-2 relative">
                   <div className="flex items-center justify-between">
                     <Label htmlFor={p.fieldKey} className="text-foreground font-medium capitalize">
@@ -309,7 +315,17 @@ export function TemplateForm({ templateId, templateName, placeholders: initialPl
                     id={p.fieldKey}
                     placeholder={`Digite ${p.fieldKey.toLowerCase()}`}
                     autoComplete="off"
-                    {...register(p.fieldKey)}
+                    {...field}
+                    {...INPUT_PROPS[kind]}
+                    onChange={(event) => {
+                      if (hasMask(kind)) maskInput(event, kind);
+                      return field.onChange(event);
+                    }}
+                    onBlur={(event) => {
+                      const completed = completeOnBlur(kind, event.target.value);
+                      if (completed !== event.target.value) setValue(p.fieldKey, completed);
+                      return field.onBlur(event);
+                    }}
                     className={errors[p.fieldKey] ? "border-destructive focus-visible:ring-destructive" : "border-input"}
                     tabIndex={idx + 1}
                   />
@@ -346,8 +362,12 @@ export function TemplateForm({ templateId, templateName, placeholders: initialPl
                   {errors[p.fieldKey] && (
                     <p className="text-xs text-destructive font-medium">{errors[p.fieldKey]?.message as string}</p>
                   )}
+                  {warning && (
+                    <p className="text-xs font-medium text-amber-600 dark:text-amber-400">{warning}</p>
+                  )}
                 </div>
-              ))}
+                );
+              })}
             </div>
 
             <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 border-t border-border">
@@ -380,4 +400,27 @@ export function TemplateForm({ templateId, templateName, placeholders: initialPl
       </Card>
     </div>
   );
+}
+
+/** Keyboard and input type per kind: a number pad for digits, an e-mail keyboard for e-mail. */
+const INPUT_PROPS: Partial<Record<FieldKind, React.InputHTMLAttributes<HTMLInputElement>>> = {
+  cpf: { inputMode: "numeric" },
+  cep: { inputMode: "numeric" },
+  telefone: { inputMode: "tel" },
+  valor: { inputMode: "decimal" },
+  email: { type: "email" },
+  // CNPJ keeps the full keyboard: since July 2026 it may have letters
+};
+
+/** Formats the input in place as it is typed, before react-hook-form reads it. */
+function maskInput(event: React.ChangeEvent<HTMLInputElement>, kind: FieldKind) {
+  const input = event.target;
+  const inputType = (event.nativeEvent as InputEvent).inputType;
+  const deleting: Deleting | undefined =
+    inputType === "deleteContentBackward" ? "backward" : inputType === "deleteContentForward" ? "forward" : undefined;
+  const { value, caret } = applyMask(kind, input.value, input.selectionStart ?? input.value.length, deleting);
+  if (value !== input.value) {
+    input.value = value;
+    input.setSelectionRange(caret, caret);
+  }
 }

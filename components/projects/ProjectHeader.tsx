@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useTransition } from "react";
 import { toast } from "sonner";
-import { ClipboardList, FileSpreadsheet, FolderKanban, GanttChart, ListTree } from "lucide-react";
+import { ClipboardList, FileSpreadsheet, FileText, FolderKanban, GanttChart, ListTree } from "lucide-react";
 import { ConfirmDeleteButton, EditableCell } from "@/components/shared/editable";
 import { cn } from "@/lib/utils";
 import { deleteProjectAction, renameProjectAction } from "@/services/project-actions";
@@ -16,6 +16,7 @@ export function projectTabs(slug: string) {
     { href: base, label: "Linha do tempo", icon: GanttChart },
     { href: `${base}/rubricas`, label: "Rubricas", icon: ListTree },
     { href: `${base}/orcamento`, label: "Planilha e versões", icon: FileSpreadsheet },
+    { href: `${base}/documentos`, label: "Documentos", icon: FileText },
     { href: `${base}/ficha`, label: "Ficha", icon: ClipboardList },
   ];
 }

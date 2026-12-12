@@ -184,6 +184,7 @@ export async function deleteTemplateAction(templateId: string): Promise<ActionRe
     updateTag(`templates-${userId}`);
     revalidatePath("/documentos");
     revalidatePath("/pessoas");
+    revalidatePath("/projetos", "layout");
     return null;
   });
 }

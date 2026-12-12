@@ -6,8 +6,15 @@ import { FavoriteButton } from "@/components/favorites/FavoriteButton";
 import { connection } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import { getTemplateWithDetails } from "@/services/template-services";
+import { isProjectSlug } from "@/lib/slug";
 
-export default async function ModeloPage({ params }: { params: Promise<{ slug: string }> }) {
+type ModeloPageProps = {
+  params: Promise<{ slug: string }>;
+  /** From a project's Documentos tab: `projeto` is where "back" goes. */
+  searchParams: Promise<{ projeto?: string | string[] }>;
+};
+
+export default async function ModeloPage({ params, searchParams }: ModeloPageProps) {
   await connection();
   const { userId } = await auth();
 
@@ -15,7 +22,8 @@ export default async function ModeloPage({ params }: { params: Promise<{ slug: s
     notFound();
   }
 
-  const { slug } = await params;
+  const [{ slug }, query] = await Promise.all([params, searchParams]);
+  const projectSlug = typeof query.projeto === "string" && isProjectSlug(query.projeto) ? query.projeto : null;
 
   const result = await getTemplateWithDetails(slug, userId);
 
@@ -29,9 +37,12 @@ export default async function ModeloPage({ params }: { params: Promise<{ slug: s
     <div className="min-h-screen pb-20">
       <main className="container mx-auto px-4 pt-28">
         <div className="mx-auto mb-4 w-full max-w-2xl">
-          <Link href="/documentos" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+          <Link
+            href={projectSlug ? `/projetos/${projectSlug}/documentos` : "/documentos"}
+            className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+          >
             <ArrowLeft className="size-4" />
-            Documentos
+            {projectSlug ? "Voltar ao projeto" : "Documentos"}
           </Link>
         </div>
         <TemplateForm 

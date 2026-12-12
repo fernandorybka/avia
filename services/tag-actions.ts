@@ -41,6 +41,8 @@ export async function updateTemplateTags(templateId: string, tags: string[]): Pr
 
     updateTag(`templates-${userId}`);
     revalidatePath("/");
+    // A project's Documentos tab lists models by tag
+    revalidatePath("/projetos", "layout");
     return null;
   });
 }

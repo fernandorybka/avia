@@ -32,9 +32,11 @@ interface TemplateCardProps {
   };
   allAvailableTags: string[];
   onDelete?: (id: string) => void;
+  /** Where the card opens; defaults to the model's page. A project passes one that fills the form for it. */
+  href?: string;
 }
 
-export function TemplateCard({ template, allAvailableTags, onDelete }: TemplateCardProps) {
+export function TemplateCard({ template, allAvailableTags, onDelete, href: hrefOverride }: TemplateCardProps) {
   const [isDeleting, setIsDeleting] = React.useState(false);
   const router = useRouter();
 
@@ -60,7 +62,7 @@ export function TemplateCard({ template, allAvailableTags, onDelete }: TemplateC
     }
   };
 
-  const href = `/documentos/${template.slug}`;
+  const href = hrefOverride ?? `/documentos/${template.slug}`;
 
   // The title link stretches over the whole card (its ::after covers it), so a click anywhere opens
   // the model; the delete button, the tags and "Gerar documento" sit above it with relative z-10.

@@ -108,6 +108,7 @@ function ProjectTabBodyFromUrl() {
   if (pathname.endsWith("/rubricas")) return <BudgetItemsSkeletonBody />;
   if (pathname.endsWith("/orcamento")) return <BudgetImportSkeletonBody />;
   if (pathname.endsWith("/ficha")) return <ProjectSheetSkeletonBody />;
+  if (pathname.endsWith("/documentos")) return <ProjectDocumentsSkeletonBody />;
   return <TimelineSkeletonBody />;
 }
 
@@ -420,6 +421,37 @@ export function ProjectSheetSkeleton() {
   return (
     <LoadingRegion>
       <ProjectSheetSkeletonBody />
+    </LoadingRegion>
+  );
+}
+
+// ---------- Documentos ----------
+
+function ProjectDocumentsSkeletonBody() {
+  return (
+    <section className="space-y-4">
+      <div className="space-y-2">
+        <h2 className="text-base font-semibold text-foreground">Modelos do projeto</h2>
+        <SkeletonText size="sm" className="w-72 max-w-full" />
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {NAME_WIDTHS.slice(0, 3).map((width) => (
+          <div key={width} className="flex h-52 flex-col gap-3 rounded-xl border bg-card p-4 shadow-sm">
+            <Skeleton className="size-10 rounded-lg" />
+            <SkeletonText className={cn(width, "max-w-full")} />
+            <SkeletonText size="sm" className="w-28" />
+            <Skeleton className="mt-auto h-8 w-36 rounded-lg" />
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+export function ProjectDocumentsSkeleton() {
+  return (
+    <LoadingRegion>
+      <ProjectDocumentsSkeletonBody />
     </LoadingRegion>
   );
 }

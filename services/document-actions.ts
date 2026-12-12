@@ -268,19 +268,27 @@ export async function createGenerationAction(
 export async function fetchGenerationValuesAction(generationId: string): Promise<ActionResult<GenerationValue[]>> {
   return runAction(SCOPE, "fetchGenerationValues", async () => {
     const userId = await requireUserId();
-    const id = await requireOwnedGeneration(generationId, userId);
+    const id = requireUuid(generationId, "Cadastro da pessoa não encontrado.");
 
-    const values = await db
-      .select()
-      .from(documentGenerationValues)
-      .where(eq(documentGenerationValues.generationId, id));
+    // Ownership check and values in one round trip (switching people in the form waits on this).
+    // The left join gives one row with null values for a person who has none; no row means not theirs.
+    const rows = await db
+      .select({ value: documentGenerationValues })
+      .from(documentGenerations)
+      .leftJoin(documentGenerationValues, eq(documentGenerationValues.generationId, documentGenerations.id))
+      .where(and(eq(documentGenerations.id, id), eq(documentGenerations.userId, userId)));
+    if (rows.length === 0) throw new UserFacingError("Cadastro da pessoa não encontrado.");
 
-    return values.map((value) => ({
-      id: value.id,
-      generationId: value.generationId,
-      fieldKey: value.fieldKey,
-      fieldValue: decryptFieldValue(value.fieldValue),
-    }));
+    return rows.flatMap(({ value }) =>
+      value
+        ? [{
+            id: value.id,
+            generationId: value.generationId,
+            fieldKey: value.fieldKey,
+            fieldValue: decryptFieldValue(value.fieldValue),
+          }]
+        : []
+    );
   });
 }
 

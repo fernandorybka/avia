@@ -29,9 +29,9 @@ import {
   fieldKind,
   fieldWarning,
   hasMask,
+  inputProps,
   isDateKind,
   withFieldDefaults,
-  type Deleting,
   type FieldKind,
 } from "@/lib/field-kinds";
 
@@ -289,7 +289,7 @@ export function TemplateForm({ templateId, templateName, placeholders: initialPl
             </div>
           </div>
 
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-6" autoComplete="off">
+          <form onSubmit={handleSubmit(onSubmit)} className="space-y-6" autoComplete="off" noValidate>
             <div className="grid sm:grid-cols-2 gap-6">
               {placeholders.map((p, idx) => {
                 const kind = kinds[p.fieldKey];
@@ -316,7 +316,7 @@ export function TemplateForm({ templateId, templateName, placeholders: initialPl
                     placeholder={`Digite ${p.fieldKey.toLowerCase()}`}
                     autoComplete="off"
                     {...field}
-                    {...INPUT_PROPS[kind]}
+                    {...inputProps(kind)}
                     onChange={(event) => {
                       if (hasMask(kind)) maskInput(event, kind);
                       return field.onChange(event);
@@ -402,23 +402,11 @@ export function TemplateForm({ templateId, templateName, placeholders: initialPl
   );
 }
 
-/** Keyboard and input type per kind: a number pad for digits, an e-mail keyboard for e-mail. */
-const INPUT_PROPS: Partial<Record<FieldKind, React.InputHTMLAttributes<HTMLInputElement>>> = {
-  cpf: { inputMode: "numeric" },
-  cep: { inputMode: "numeric" },
-  telefone: { inputMode: "tel" },
-  valor: { inputMode: "decimal" },
-  email: { type: "email" },
-  // CNPJ keeps the full keyboard: since July 2026 it may have letters
-};
-
 /** Formats the input in place as it is typed, before react-hook-form reads it. */
 function maskInput(event: React.ChangeEvent<HTMLInputElement>, kind: FieldKind) {
   const input = event.target;
-  const inputType = (event.nativeEvent as InputEvent).inputType;
-  const deleting: Deleting | undefined =
-    inputType === "deleteContentBackward" ? "backward" : inputType === "deleteContentForward" ? "forward" : undefined;
-  const { value, caret } = applyMask(kind, input.value, input.selectionStart ?? input.value.length, deleting);
+  const { inputType, data } = event.nativeEvent as InputEvent;
+  const { value, caret } = applyMask(kind, input.value, input.selectionStart ?? input.value.length, { inputType, data });
   if (value !== input.value) {
     input.value = value;
     input.setSelectionRange(caret, caret);

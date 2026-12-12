@@ -7,9 +7,15 @@ import {
   fieldKind,
   fieldWarning,
   formatLoaded,
+  inputProps,
   todayValue,
   withFieldDefaults,
 } from "./field-kinds";
+
+const BACKSPACE = { inputType: "deleteContentBackward" };
+const DELETE = { inputType: "deleteContentForward" };
+const PASTE = { inputType: "insertFromPaste" };
+const typed = (data: string) => ({ inputType: "insertText", data });
 
 const today = new Date(2026, 11, 5); // 5 de dezembro de 2026
 
@@ -63,7 +69,7 @@ test("applyMask keeps the caret by the edited character", () => {
   // typed "9" after "123." in "123.456.789-01" → digits 1239456789 01 (capped)
   assert.deepEqual(applyMask("cpf", "123.9456.789-01", 5), { value: "123.945.678-90", caret: 5 });
   // Backspace right after "-": browser gives "123.456.78901", caret 11
-  assert.deepEqual(applyMask("cpf", "123.456.78901", 11, "backward"), { value: "123.456.780-1", caret: 10 });
+  assert.deepEqual(applyMask("cpf", "123.456.78901", 11, BACKSPACE), { value: "123.456.780-1", caret: 10 });
 });
 
 test("completeOnBlur", () => {
@@ -112,12 +118,59 @@ test("fieldKind resolves catalog aliases", () => {
 
 test("applyMask: deleting a thousands dot removes the digit before it", () => {
   // "1.500", Backspace with the caret after "." → browser gives "1500", caret 1
-  assert.deepEqual(applyMask("valor", "1500", 1, "backward"), { value: "500", caret: 0 });
+  assert.deepEqual(applyMask("valor", "1500", 1, BACKSPACE), { value: "500", caret: 0 });
   // Delete with the caret before "-" in a CEP → browser gives "50000000", caret 5
-  assert.deepEqual(applyMask("cep", "50000000", 5, "forward"), { value: "50000-00", caret: 5 });
+  assert.deepEqual(applyMask("cep", "50000000", 5, DELETE), { value: "50000-00", caret: 5 });
 });
 
 test("applyMask keeps a value being edited as thousands", () => {
   // "1.500" with the last 0 deleted is "1.50": still thousands, not 1,50
-  assert.equal(applyMask("valor", "1.50", 4, "backward").value, "150");
+  assert.equal(applyMask("valor", "1.50", 4, BACKSPACE).value, "150");
+});
+
+test("completeOnBlur keeps a valor that isn't an amount", () => {
+  assert.equal(completeOnBlur("valor", "a combinar"), "a combinar");
+  assert.equal(completeOnBlur("valor", "R$ 1.500,00 (mil e quinhentos reais)"), "R$ 1.500,00 (mil e quinhentos reais)");
+  assert.equal(completeOnBlur("valor", "R$ 1.500"), "1.500,00");
+});
+
+test("applyMask leaves free text alone", () => {
+  assert.deepEqual(applyMask("cpf", "não possuix", 11, typed("x")), { value: "não possuix", caret: 11 });
+  assert.equal(applyMask("cpf", "não possu", 9, BACKSPACE).value, "não possu");
+  assert.equal(applyMask("cnpj", "não possui", 10, typed("i")).value, "não possui");
+  assert.equal(applyMask("cnpj", "isento", 6, typed("o")).value, "isento");
+  assert.equal(applyMask("valor", "a combinar", 10, typed("r")).value, "a combinar");
+  assert.equal(applyMask("cpf", "123", 3, typed("3")).value, "123");
+  assert.equal(applyMask("cpf", "1234", 4, typed("4")).value, "123.4");
+});
+
+test("applyMask: telefone drops the country code", () => {
+  assert.equal(applyMask("telefone", "+55 11 99999-8888", 17, PASTE).value, "(11) 99999-8888");
+  assert.equal(applyMask("telefone", "5511999998888", 13, PASTE).value, "(11) 99999-8888");
+  assert.equal(applyMask("telefone", "55999998888", 11, typed("8")).value, "(55) 99999-8888");
+});
+
+test("applyMask: a typed dot in valor is the decimal comma", () => {
+  assert.deepEqual(applyMask("valor", "1.500.", 6, typed(".")), { value: "1.500,", caret: 6 });
+  assert.equal(applyMask("valor", "1.500,5.", 8, typed(".")).value, "1.500,5");
+});
+
+test("applyMask: pasted amounts in any common format", () => {
+  assert.equal(applyMask("valor", "1,500.50", 8, PASTE).value, "1.500,50");
+  assert.equal(applyMask("valor", "0.50", 4, PASTE).value, "0,50");
+  assert.equal(applyMask("valor", "150.50", 6, PASTE).value, "150,50");
+  assert.equal(applyMask("valor", "R$ 1.500,00", 11, PASTE).value, "1.500,00");
+  assert.equal(applyMask("valor", "1500.5", 6, PASTE).value, "1.500,50");
+});
+
+test("applyMask: valor keeps the caret counted from the right", () => {
+  assert.deepEqual(applyMask("valor", ",", 1, typed(",")), { value: "0,", caret: 2 });
+  assert.deepEqual(applyMask("valor", "0,5", 3, typed("5")), { value: "0,5", caret: 3 });
+});
+
+test("inputProps per kind", () => {
+  assert.deepEqual(inputProps("cpf"), { inputMode: "numeric" });
+  assert.deepEqual(inputProps("cnpj"), { autoCapitalize: "characters" });
+  assert.deepEqual(inputProps("email"), { inputMode: "email" });
+  assert.deepEqual(inputProps("texto"), {});
 });

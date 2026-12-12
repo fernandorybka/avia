@@ -12,25 +12,29 @@ import { completeValor, formatLoadedValor, valorMask } from "./valor";
  */
 export function fieldKind(fieldKey: string): FieldKind {
   const key = resolveCanonicalWildcardKey(fieldKey);
-  const byKey = KIND_BY_KEY[key];
-  if (byKey) return byKey;
-  if ((key === "VALOR" || key.startsWith("VALOR_")) && !key.endsWith("_EXTENSO")) return "valor";
-  return "texto";
+  return KIND_RULES.find((rule) => rule.matches(key))?.kind ?? "texto";
 }
 
-const KIND_BY_KEY: Record<string, FieldKind> = {
-  DIA: "dia",
-  MES: "mes",
-  MES_ATUAL: "mes",
-  ANO: "ano",
-  DATA: "data",
-  CPF: "cpf",
-  CNPJ: "cnpj",
-  CEP: "cep",
-  ENDERECO_CEP: "cep",
-  TELEFONE: "telefone",
-  EMAIL: "email",
-};
+/** Matches one of these exact keys. */
+const oneOf =
+  (...keys: string[]) =>
+  (key: string) =>
+    keys.includes(key);
+
+/** Which keys are which kind; the first rule that matches wins. */
+const KIND_RULES: { kind: FieldKind; matches: (key: string) => boolean }[] = [
+  { kind: "dia", matches: oneOf("DIA") },
+  { kind: "mes", matches: oneOf("MES", "MES_ATUAL") },
+  { kind: "ano", matches: oneOf("ANO") },
+  { kind: "data", matches: oneOf("DATA") },
+  { kind: "cpf", matches: oneOf("CPF") },
+  { kind: "cnpj", matches: oneOf("CNPJ") },
+  { kind: "cep", matches: oneOf("CEP", "ENDERECO_CEP") },
+  { kind: "telefone", matches: oneOf("TELEFONE") },
+  { kind: "email", matches: oneOf("EMAIL") },
+  // VALOR, VALOR_TOTAL, VALOR_CACHE…, but not the amount written out (VALOR_EXTENSO)
+  { kind: "valor", matches: (key) => (key === "VALOR" || key.startsWith("VALOR_")) && !key.endsWith("_EXTENSO") },
+];
 
 const isDigit = (char: string) => /\d/.test(char);
 
@@ -39,13 +43,30 @@ const cnpjMask = patternMask({
   pattern: () => "##.###.###/####-##",
   isSignificant: (char) => /[0-9A-Z]/.test(char),
   normalize: (char) => char.toUpperCase(),
+  // Letters alone are a word ("isento"), not a CNPJ: every CNPJ has digits
+  alsoAccepts: (raw) => !/[A-Za-z]/.test(raw) || /\d/.test(raw),
 });
 const cepMask = patternMask({ pattern: () => "#####-###", isSignificant: isDigit });
 const telefoneMask = patternMask({
   // Landlines have 8 digits after the area code, mobiles 9
   pattern: (digits) => (digits.length > 10 ? "(##) #####-####" : "(##) ####-####"),
   isSignificant: isDigit,
+  extraChars: "+",
+  prepare: dropCountryCode,
 });
+
+/**
+ * "+55 11 99999-8888", as WhatsApp and contacts copy it, is "(11) 99999-8888": a
+ * leading 55 is the country code when written with "+" or when there are too many
+ * digits for a Brazilian number. (55 alone is also an area code, in Rio Grande do Sul.)
+ */
+function dropCountryCode(raw: string, caret: number): { raw: string; caret: number } {
+  const digits = raw.replace(/\D/g, "");
+  const hasCountryCode = digits.startsWith("55") && (raw.trimStart().startsWith("+") || digits.length > 11);
+  if (!hasCountryCode) return { raw, caret };
+  const digitsBefore = raw.slice(0, caret).replace(/\D/g, "").length;
+  return { raw: digits.slice(2), caret: Math.max(0, digitsBefore - 2) };
+}
 
 /**
  * Formats a saved value with `mask` only when it is a complete value of that kind:
@@ -78,27 +99,35 @@ export const KIND_SPECS: Record<FieldKind, FieldKindSpec> = {
   ano: { today: yearOf },
   data: { today: longDateOf },
   cpf: {
+    input: { inputMode: "numeric" },
     mask: cpfMask,
     formatLoaded: formatIfComplete(cpfMask, [11], /^[\d.\-\s]+$/),
     warning: warnWhenComplete(cpfMask, 11, isValidCpf, "CPF inválido — confira os números."),
   },
   cnpj: {
+    // The full keyboard, in capitals: since July 2026 a CNPJ may have letters
+    input: { autoCapitalize: "characters" },
     mask: cnpjMask,
     formatLoaded: formatIfComplete(cnpjMask, [14], /^[0-9A-Za-z.\-/\s]+$/),
     warning: warnWhenComplete(cnpjMask, 14, isValidCnpj, "CNPJ inválido — confira os números."),
   },
   cep: {
+    input: { inputMode: "numeric" },
     mask: cepMask,
     formatLoaded: formatIfComplete(cepMask, [8], /^[\d.\-\s]+$/),
   },
   telefone: {
+    input: { inputMode: "tel" },
     mask: telefoneMask,
     formatLoaded: formatIfComplete(telefoneMask, [10, 11], /^[\d()\-\s]+$/),
   },
   email: {
+    // inputMode, not type="email": the browser would block generating over an e-mail it dislikes
+    input: { inputMode: "email" },
     warning: (value) => (value.trim() && !looksLikeEmail(value) ? "E-mail parece incompleto." : null),
   },
   valor: {
+    input: { inputMode: "decimal" },
     mask: valorMask,
     completeOnBlur: completeValor,
     formatLoaded: formatLoadedValor,

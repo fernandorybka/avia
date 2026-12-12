@@ -3,15 +3,15 @@
  * key: date fields come with today's date, CPF/CNPJ/CEP/telefone/valor are
  * formatted as typed, and some values get a non-blocking warning.
  *
- * To teach the form a new kind of field: add it to `FieldKind` (types.ts), map its
- * keys in `fieldKind` and describe it in `KIND_SPECS` (kinds.ts). The functions
- * below need no change.
+ * To teach the form a new kind of field: add it to `FieldKind` (types.ts), add a rule
+ * for its keys to `KIND_RULES` and describe it in `KIND_SPECS` (kinds.ts). Neither
+ * the functions below nor the form need any change.
  */
 import { applyMaskTo } from "./mask";
 import { fieldKind, KIND_SPECS } from "./kinds";
-import type { Deleting, FieldKind, MaskResult } from "./types";
+import type { Edit, FieldKind, InputProps, MaskResult } from "./types";
 
-export type { Deleting, FieldKind, MaskResult } from "./types";
+export type { Edit, FieldKind, InputProps, MaskResult } from "./types";
 export { fieldKind } from "./kinds";
 
 /** Date fields come filled with today and aren't saved with the person by default. */
@@ -29,10 +29,18 @@ export function hasMask(kind: FieldKind): boolean {
   return KIND_SPECS[kind].mask !== undefined;
 }
 
-/** The field's value formatted as typed, with the caret kept by the edited character. */
-export function applyMask(kind: FieldKind, value: string, caret: number, deleting?: Deleting): MaskResult {
+/**
+ * The field's value formatted as typed, with the caret kept by the edited character.
+ * `edit` is what the browser's InputEvent says the person did (typed, pasted, deleted).
+ */
+export function applyMask(kind: FieldKind, value: string, caret: number, edit?: Edit): MaskResult {
   const mask = KIND_SPECS[kind].mask;
-  return mask ? applyMaskTo(mask, value, caret, deleting) : { value, caret };
+  return mask ? applyMaskTo(mask, value, caret, edit) : { value, caret };
+}
+
+/** Attributes for the field's input, e.g. `inputMode` for the right keyboard on phones. */
+export function inputProps(kind: FieldKind): InputProps {
+  return KIND_SPECS[kind].input ?? {};
 }
 
 /** The value completed when the field loses focus; unchanged for most kinds. */

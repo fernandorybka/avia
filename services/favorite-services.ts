@@ -4,7 +4,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
 import { favorites, projects, templates } from "@/db/schema";
 import { can } from "@/lib/authz";
-import { sortFavorites, type FavoriteKind, type ResolvedFavorite } from "@/lib/favorites";
+import { parseProjectTemplateTargetId, sortFavorites, type FavoriteKind, type ResolvedFavorite } from "@/lib/favorites";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -37,6 +37,40 @@ const FAVORITE_SOURCES: Record<FavoriteKind, { load: (userId: string, ids: strin
         .from(projects)
         .where(and(inArray(projects.id, validIds), eq(projects.ownerUserId, userId)));
       return new Map(rows.map((row) => [row.id, { title: row.name, href: `/projetos/${row.slug}` }]));
+    },
+  },
+
+  // A model favorited inside a project: opens with the project's data, named after both
+  "project-template": {
+    load: async (userId, ids) => {
+      const pairs = ids.flatMap((id) => {
+        const pair = parseProjectTemplateTargetId(id);
+        return pair ? [{ id, ...pair }] : [];
+      });
+      if (pairs.length === 0 || !(await can("projects:use"))) return new Map();
+      const [templateRows, projectRows] = await Promise.all([
+        db
+          .select({ id: templates.id, name: templates.name, slug: templates.slug })
+          .from(templates)
+          .where(and(inArray(templates.id, pairs.map((p) => p.templateId)), eq(templates.userId, userId))),
+        db
+          .select({ id: projects.id, name: projects.name, slug: projects.slug })
+          .from(projects)
+          .where(and(inArray(projects.id, pairs.map((p) => p.projectId)), eq(projects.ownerUserId, userId))),
+      ]);
+      const templateById = new Map(templateRows.map((row) => [row.id, row]));
+      const projectById = new Map(projectRows.map((row) => [row.id, row]));
+      const targets = new Map<string, FavoriteTarget>();
+      for (const pair of pairs) {
+        const template = templateById.get(pair.templateId);
+        const project = projectById.get(pair.projectId);
+        if (!template || !project) continue;
+        targets.set(pair.id, {
+          title: `${template.name} · ${project.name}`,
+          href: `/documentos/${template.slug}?projeto=${project.slug}`,
+        });
+      }
+      return targets;
     },
   },
 };

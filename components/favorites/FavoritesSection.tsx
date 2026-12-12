@@ -5,6 +5,7 @@ import { FAVORITE_KIND_LABELS, type FavoriteKind, type ResolvedFavorite } from "
 const KIND_ICONS: Record<FavoriteKind, LucideIcon> = {
   template: FileText,
   project: FolderKanban,
+  "project-template": FileText,
 };
 
 /** First block of the home page: straight links to what the person pinned. Hidden when empty. */

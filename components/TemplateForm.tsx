@@ -55,13 +55,11 @@ interface TemplateFormProps {
   groupOrder?: string[];
   /** Rendered next to the title, e.g. the favorite star. */
   titleAction?: React.ReactNode;
-  /** The person's projects, to fill PROJETO_* and PROPONENTE_* fields. Empty without the projects module. */
-  projects?: { id: string; name: string }[];
-  /** Picked from the start: the project whose Documentos tab led here. */
-  initialProjectId?: string | null;
+  /** The project whose Documentos tab led here: fills PROJETO_* and PROPONENTE_* fields. None from elsewhere. */
+  project?: { id: string; name: string } | null;
 }
 
-export function TemplateForm({ templateId, templateName, placeholders: initialPlaceholders, pastGenerations = [], groupOrder = [], titleAction, projects = [], initialProjectId = null }: TemplateFormProps) {
+export function TemplateForm({ templateId, templateName, placeholders: initialPlaceholders, pastGenerations = [], groupOrder = [], titleAction, project = null }: TemplateFormProps) {
   const router = useRouter();
   const placeholders = useMemo(() => {
     return [...initialPlaceholders].sort((a, b) => {
@@ -126,7 +124,7 @@ export function TemplateForm({ templateId, templateName, placeholders: initialPl
   const savedValuesCache = useRef(new Map<string, Record<string, string>>());
   // Fields typed in since the current person was shown: a background update never overwrites them
   const editedKeys = useRef(new Set<string>());
-  const [selectedProject, setSelectedProject] = useState<string>(initialProjectId ?? "none");
+  const selectedProject = project?.id ?? "none";
   // The picked project's values for this model's fields; they win over what the person has saved
   const projectValues = useRef<Record<string, string>>({});
   const projectFillCache = useRef(new Map<string, ProjectFill>());
@@ -404,27 +402,10 @@ export function TemplateForm({ templateId, templateName, placeholders: initialPl
                 </SelectContent>
               </Select>
             </div>
-            {projects.length > 0 && (
-              <div className="space-y-2 mt-4">
-                <Label htmlFor="project-select" className="text-foreground font-semibold">
-                  Projeto
-                </Label>
-                <Select value={selectedProject} onValueChange={setSelectedProject}>
-                  <SelectTrigger id="project-select" className="w-full bg-background">
-                    <SelectValue placeholder="Selecione um projeto" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">-- Nenhum --</SelectItem>
-                    <SelectSeparator />
-                    {projects.map((project) => (
-                      <SelectItem key={project.id} value={project.id}>{project.name}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <p className="text-xs text-muted-foreground">
-                  Preenche os campos do projeto e do proponente (PROJETO_NOME, PROPONENTE_CPF…).
-                </p>
-              </div>
+            {project && (
+              <p className="mt-4 text-xs text-muted-foreground">
+                Campos do projeto e do proponente preenchidos com <strong className="text-foreground">{project.name}</strong>.
+              </p>
             )}
             <div className="space-y-2 mt-4">
               <Label htmlFor="group-picker" className="text-foreground font-semibold">

@@ -7,8 +7,8 @@ import { connection } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import { getTemplateWithDetails } from "@/services/template-services";
 import { isProjectSlug } from "@/lib/slug";
-import { can } from "@/lib/authz";
-import { getOwnedProjects } from "@/services/project-services";
+import { requireOwnedProjectBySlugForRender } from "@/lib/project-guard";
+import { projectTemplateTargetId } from "@/lib/favorites";
 
 type ModeloPageProps = {
   params: Promise<{ slug: string }>;
@@ -27,12 +27,16 @@ export default async function ModeloPage({ params, searchParams }: ModeloPagePro
   const [{ slug }, query] = await Promise.all([params, searchParams]);
   const projectSlug = typeof query.projeto === "string" && isProjectSlug(query.projeto) ? query.projeto : null;
 
-  const [result, projectOptions] = await Promise.all([
+  const [result, project] = await Promise.all([
     getTemplateWithDetails(slug, userId),
-    // Projects fill the model's PROJETO_* and PROPONENTE_* fields; only for who uses projects
-    can("projects:use").then((allowed) =>
-      allowed ? getOwnedProjects(userId).then((list) => list.map(({ id, slug, name }) => ({ id, slug, name }))) : []
-    ),
+    // Arriving from a project's Documentos tab: its data fills the PROJETO_* and PROPONENTE_* fields.
+    // Not their project, or no access to projects: the model is used without one.
+    projectSlug
+      ? requireOwnedProjectBySlugForRender(projectSlug).then(
+          ({ project }) => ({ id: project.id, name: project.name }),
+          () => null
+        )
+      : null,
   ]);
 
   if (!result) {
@@ -40,18 +44,17 @@ export default async function ModeloPage({ params, searchParams }: ModeloPagePro
   }
 
   const { template, placeholders, pastGenerations, groupOrder } = result;
-  const initialProjectId = projectOptions.find((project) => project.slug === projectSlug)?.id ?? null;
 
   return (
     <div className="min-h-screen pb-20">
       <main className="container mx-auto px-4 pt-28">
         <div className="mx-auto mb-4 w-full max-w-2xl">
           <Link
-            href={projectSlug ? `/projetos/${projectSlug}/documentos` : "/documentos"}
+            href={project && projectSlug ? `/projetos/${projectSlug}/documentos` : "/documentos"}
             className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
           >
             <ArrowLeft className="size-4" />
-            {projectSlug ? "Voltar ao projeto" : "Documentos"}
+            {project ? "Voltar ao projeto" : "Documentos"}
           </Link>
         </div>
         <TemplateForm 
@@ -60,9 +63,13 @@ export default async function ModeloPage({ params, searchParams }: ModeloPagePro
           placeholders={placeholders} 
           pastGenerations={pastGenerations}
           groupOrder={groupOrder}
-          projects={projectOptions}
-          initialProjectId={initialProjectId}
-          titleAction={<FavoriteButton kind="template" targetId={template.id} />}
+          project={project}
+          titleAction={<FavoriteButton
+              // Inside a project the star pins this model with the project, a favorite of its own
+              {...(project
+                ? { kind: "project-template" as const, targetId: projectTemplateTargetId(project.id, template.id) }
+                : { kind: "template" as const, targetId: template.id })}
+            />}
         />
       </main>
     </div>

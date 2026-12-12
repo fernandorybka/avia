@@ -8,6 +8,8 @@ import {
   fieldWarning,
   formatLoaded,
   inputProps,
+  isProjectField,
+  projectFieldValues,
   derivedFields,
   missingFields,
   nextMissing,
@@ -235,4 +237,50 @@ test("withFieldDefaults writes the extenso from its valor", () => {
     withFieldDefaults(["VALOR", "VALOR_EXTENSO"], { VALOR: "a combinar", VALOR_EXTENSO: "a combinar" }, today),
     { VALOR: "a combinar", VALOR_EXTENSO: "a combinar" },
   );
+});
+
+const fill = {
+  name: "Quando um lugar teima",
+  lawOrCall: "SIC 2026",
+  year: 2026,
+  identifier: "123/2026",
+  approvedCents: 15_000_000,
+  proponent: { name: "Amandinha Produções", values: { NOME: "Amandinha Produções", CNPJ: "11222333000181", CEI: "999" } },
+};
+
+test("projectFieldValues fills project and proponent fields", () => {
+  const keys = [
+    "NOME", "PROJETO", "PROJETO_NOME", "EDITAL", "PROJETO_ANO", "PRONAC", "PROJETO_VALOR",
+    "PROJETO_VALOR_EXTENSO", "PROPONENTE", "PROPONENTE_NOME", "PROPONENTE_CNPJ", "CEI_PROPONENTE", "PROPONENTE_RG",
+  ];
+  assert.deepEqual(projectFieldValues(keys, fill), {
+    PROJETO: "Quando um lugar teima",
+    PROJETO_NOME: "Quando um lugar teima",
+    EDITAL: "SIC 2026",
+    PROJETO_ANO: "2026",
+    PRONAC: "123/2026",
+    PROJETO_VALOR: "150.000,00",
+    PROPONENTE: "Amandinha Produções",
+    PROPONENTE_NOME: "Amandinha Produções",
+    PROPONENTE_CNPJ: "11222333000181",
+    CEI_PROPONENTE: "999",
+    PROPONENTE_RG: "",
+  });
+  // Missing data clears the field: a value from another project never lingers
+  assert.deepEqual(
+    projectFieldValues(["PROJETO_EDITAL", "PROPONENTE_NOME"], { ...fill, lawOrCall: null, proponent: null }),
+    { PROJETO_EDITAL: "", PROPONENTE_NOME: "" },
+  );
+});
+
+test("isProjectField and kinds of proponent fields", () => {
+  assert.equal(isProjectField("PROJETO_NOME"), true);
+  assert.equal(isProjectField("PROJETO_VALOR_EXTENSO"), true);
+  assert.equal(isProjectField("CEI_PROPONENTE"), true);
+  assert.equal(isProjectField("PRONAC"), true);
+  assert.equal(isProjectField("NOME"), false);
+  assert.equal(fieldKind("PROPONENTE_CPF"), "cpf");
+  assert.equal(fieldKind("CNPJ_PROPONENTE"), "cnpj");
+  assert.equal(fieldKind("PROJETO_VALOR"), "valor");
+  assert.equal(fieldKind("PROPONENTE_NOME"), "texto");
 });

@@ -7,6 +7,8 @@ import { connection } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import { getTemplateWithDetails } from "@/services/template-services";
 import { isProjectSlug } from "@/lib/slug";
+import { can } from "@/lib/authz";
+import { getOwnedProjects } from "@/services/project-services";
 
 type ModeloPageProps = {
   params: Promise<{ slug: string }>;
@@ -25,13 +27,20 @@ export default async function ModeloPage({ params, searchParams }: ModeloPagePro
   const [{ slug }, query] = await Promise.all([params, searchParams]);
   const projectSlug = typeof query.projeto === "string" && isProjectSlug(query.projeto) ? query.projeto : null;
 
-  const result = await getTemplateWithDetails(slug, userId);
+  const [result, projectOptions] = await Promise.all([
+    getTemplateWithDetails(slug, userId),
+    // Projects fill the model's PROJETO_* and PROPONENTE_* fields; only for who uses projects
+    can("projects:use").then((allowed) =>
+      allowed ? getOwnedProjects(userId).then((list) => list.map(({ id, slug, name }) => ({ id, slug, name }))) : []
+    ),
+  ]);
 
   if (!result) {
     notFound();
   }
 
   const { template, placeholders, pastGenerations, groupOrder } = result;
+  const initialProjectId = projectOptions.find((project) => project.slug === projectSlug)?.id ?? null;
 
   return (
     <div className="min-h-screen pb-20">
@@ -51,6 +60,8 @@ export default async function ModeloPage({ params, searchParams }: ModeloPagePro
           placeholders={placeholders} 
           pastGenerations={pastGenerations}
           groupOrder={groupOrder}
+          projects={projectOptions}
+          initialProjectId={initialProjectId}
           titleAction={<FavoriteButton kind="template" targetId={template.id} />}
         />
       </main>

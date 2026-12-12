@@ -7,8 +7,8 @@ import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { Label } from "./ui/label";
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from "./ui/card";
-import { createGenerationAction, fetchGenerationValuesAction } from "@/services/document-actions";
-import { useState, useEffect, useMemo, useRef } from "react";
+import { createGenerationAction, fetchGenerationValuesAction, fetchProjectFillAction } from "@/services/document-actions";
+import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { Loader2, CheckCircle2, Settings2 } from "lucide-react";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
@@ -31,6 +31,10 @@ import {
   extensoOf,
   fieldKind,
   fieldWarning,
+  formatLoaded,
+  isProjectField,
+  projectFieldValues,
+  type ProjectFill,
   hasMask,
   inputProps,
   isDateKind,
@@ -52,9 +56,13 @@ interface TemplateFormProps {
   groupOrder?: string[];
   /** Rendered next to the title, e.g. the favorite star. */
   titleAction?: React.ReactNode;
+  /** The person's projects, to fill PROJETO_* and PROPONENTE_* fields. Empty without the projects module. */
+  projects?: { id: string; name: string }[];
+  /** Picked from the start: the project whose Documentos tab led here. */
+  initialProjectId?: string | null;
 }
 
-export function TemplateForm({ templateId, templateName, placeholders: initialPlaceholders, pastGenerations = [], groupOrder = [], titleAction }: TemplateFormProps) {
+export function TemplateForm({ templateId, templateName, placeholders: initialPlaceholders, pastGenerations = [], groupOrder = [], titleAction, projects = [], initialProjectId = null }: TemplateFormProps) {
   const router = useRouter();
   const placeholders = useMemo(() => {
     return [...initialPlaceholders].sort((a, b) => {
@@ -78,8 +86,8 @@ export function TemplateForm({ templateId, templateName, placeholders: initialPl
   const [groupName, setGroupName] = useState<string | null>(null);
   const groupNames = useMemo(() => listGroupNames(pastGenerations, groupOrder), [pastGenerations, groupOrder]);
   const [shouldSaveMap, setShouldSaveMap] = useState<Record<string, boolean>>(() => {
-    // Today's date belongs to this document, not to the person
-    return Object.fromEntries(fieldKeys.map(key => [key, !isDateKind(fieldKind(key))]));
+    // Today's date and the project's data belong to this document, not to the person
+    return Object.fromEntries(fieldKeys.map(key => [key, !isDateKind(fieldKind(key)) && !isProjectField(key)]));
   });
 
   const schemaShape: Record<string, z.ZodString> = {};
@@ -119,6 +127,12 @@ export function TemplateForm({ templateId, templateName, placeholders: initialPl
   const savedValuesCache = useRef(new Map<string, Record<string, string>>());
   // Fields typed in since the current person was shown: a background update never overwrites them
   const editedKeys = useRef(new Set<string>());
+  const [selectedProject, setSelectedProject] = useState<string>(initialProjectId ?? "none");
+  // The picked project's values for this model's fields; they win over what the person has saved
+  const projectValues = useRef<Record<string, string>>({});
+  const projectFillCache = useRef(new Map<string, ProjectFill>());
+  /** A person's saved values with the project's on top. */
+  const withProject = (saved: Record<string, string>) => ({ ...saved, ...projectValues.current });
   // Only once the picked person's values are in: before that the fields hold the previous ones
   const showMissing = selectedProfile !== "new" && loadedProfile === selectedProfile;
   const missing = missingFields(fieldKeys, watchedValues);
@@ -131,14 +145,14 @@ export function TemplateForm({ templateId, templateName, placeholders: initialPl
     let active = true;
     async function loadValues() {
       if (selectedProfile === "new") {
-        reset(withFieldDefaults(fieldKeys, {}, new Date()));
+        reset(withFieldDefaults(fieldKeys, withProject({}), new Date()));
         setLoadedProfile("new");
       } else {
         const generation = pastGenerations.find(g => g.id === selectedProfile);
         if (!generation || !active) return;
 
         const showPerson = (saved: Record<string, string>) => {
-          const loaded = withFieldDefaults(fieldKeys, saved, new Date());
+          const loaded = withFieldDefaults(fieldKeys, withProject(saved), new Date());
           reset(loaded);
           editedKeys.current.clear();
           setLoadedProfile(generation.id);
@@ -174,8 +188,8 @@ export function TemplateForm({ templateId, templateName, placeholders: initialPl
         const today = new Date();
         const updates = staleFieldUpdates(
           fieldKeys,
-          withFieldDefaults(fieldKeys, cached, today),
-          withFieldDefaults(fieldKeys, fresh, today),
+          withFieldDefaults(fieldKeys, withProject(cached), today),
+          withFieldDefaults(fieldKeys, withProject(fresh), today),
           editedKeys.current,
         );
         for (const [key, value] of Object.entries(updates)) setValue(key, value);
@@ -190,7 +204,7 @@ export function TemplateForm({ templateId, templateName, placeholders: initialPl
    * One written over by hand is left alone until it's emptied; a value that isn't an amount
    * ("a combinar") leaves it as it is.
    */
-  const followDerived = (fieldKey: string, value: string) => {
+  const followDerived = useCallback((fieldKey: string, value: string) => {
     for (const d of derived) {
       if (d.from !== fieldKey) continue;
       if (editedKeys.current.has(d.key) && getValues(d.key)?.trim()) continue;
@@ -200,7 +214,46 @@ export function TemplateForm({ templateId, templateName, placeholders: initialPl
       // Written by us now, not by hand: it keeps following
       editedKeys.current.delete(d.key);
     }
-  };
+  }, [derived, getValues, setValue]);
+
+  // The picked project fills its fields; none clears what the previous one filled
+  useEffect(() => {
+    let active = true;
+    const apply = (values: Record<string, string>, keepEdited: boolean) => {
+      const previous = projectValues.current;
+      projectValues.current = values;
+      for (const key of Object.keys(previous)) {
+        if (!(key in values) && !editedKeys.current.has(key)) setValue(key, "");
+      }
+      for (const [key, value] of Object.entries(values)) {
+        if (keepEdited && editedKeys.current.has(key)) continue;
+        const formatted = formatLoaded(fieldKind(key), value);
+        setValue(key, formatted);
+        followDerived(key, formatted);
+      }
+    };
+
+    async function loadProject() {
+      if (selectedProject === "none") {
+        apply({}, false);
+        return;
+      }
+      // Seen before on this page: fill now, and check the database below
+      const cached = projectFillCache.current.get(selectedProject);
+      if (cached) apply(projectFieldValues(fieldKeys, cached), false);
+
+      const result = await fetchProjectFillAction(selectedProject);
+      if (!active) return;
+      if (!result.ok) {
+        toast.error(result.error);
+        return;
+      }
+      projectFillCache.current.set(selectedProject, result.data);
+      apply(projectFieldValues(fieldKeys, result.data), Boolean(cached));
+    }
+    loadProject();
+    return () => { active = false; };
+  }, [selectedProject, fieldKeys, setValue, followDerived]);
 
   const toggleSave = (fieldKey: string, value?: boolean) => {
     setShouldSaveMap(prev => ({
@@ -284,7 +337,7 @@ export function TemplateForm({ templateId, templateName, placeholders: initialPl
       const savedValues = Object.fromEntries((saved.ok ? saved.data : []).map(v => [v.fieldKey, v.fieldValue]));
       if (saved.ok) savedValuesCache.current.set(generationId, savedValues);
       // Fields not saved go blank, except dates, which come back as today
-      reset(withFieldDefaults(fieldKeys, savedValues, new Date()));
+      reset(withFieldDefaults(fieldKeys, withProject(savedValues), new Date()));
       setSelectedProfile(generationId);
       
       router.refresh();
@@ -352,6 +405,28 @@ export function TemplateForm({ templateId, templateName, placeholders: initialPl
                 </SelectContent>
               </Select>
             </div>
+            {projects.length > 0 && (
+              <div className="space-y-2 mt-4">
+                <Label htmlFor="project-select" className="text-foreground font-semibold">
+                  Projeto
+                </Label>
+                <Select value={selectedProject} onValueChange={setSelectedProject}>
+                  <SelectTrigger id="project-select" className="w-full bg-background">
+                    <SelectValue placeholder="Selecione um projeto" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">-- Nenhum --</SelectItem>
+                    <SelectSeparator />
+                    {projects.map((project) => (
+                      <SelectItem key={project.id} value={project.id}>{project.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <p className="text-xs text-muted-foreground">
+                  Preenche os campos do projeto e do proponente (PROJETO_NOME, PROPONENTE_CPF…).
+                </p>
+              </div>
+            )}
             <div className="space-y-2 mt-4">
               <Label htmlFor="group-picker" className="text-foreground font-semibold">
                 Agrupamento

@@ -7,6 +7,7 @@ import type { FieldKind, FieldKindSpec } from "./types";
 import { completeValor, formatLoadedValor, valorMask } from "./valor";
 import { parseAmountToCents } from "@/lib/money";
 import { valorPorExtenso } from "./extenso";
+import { proponentFieldOf } from "./project";
 
 /**
  * Which kind a field is, from its wildcard key. Keys go through the catalog first,
@@ -14,6 +15,9 @@ import { valorPorExtenso } from "./extenso";
  */
 export function fieldKind(fieldKey: string): FieldKind {
   const key = resolveCanonicalWildcardKey(fieldKey);
+  // The proponent's CPF is a CPF: PROPONENTE_CPF and CPF_PROPONENTE take the kind of CPF
+  const proponentField = proponentFieldOf(key);
+  if (proponentField) return fieldKind(proponentField);
   return KIND_RULES.find((rule) => rule.matches(key))?.kind ?? "texto";
 }
 
@@ -35,6 +39,7 @@ const KIND_RULES: { kind: FieldKind; matches: (key: string) => boolean }[] = [
   { kind: "cep", matches: (key) => key === "CEP" || key.endsWith("_CEP") },
   { kind: "telefone", matches: oneOf("TELEFONE") },
   { kind: "email", matches: oneOf("EMAIL") },
+  { kind: "valor", matches: oneOf("PROJETO_VALOR") },
   // VALOR, VALOR_TOTAL, VALOR_CACHE…, but not the amount written out (VALOR_EXTENSO)
   { kind: "valor", matches: (key) => (key === "VALOR" || key.startsWith("VALOR_")) && !key.endsWith("_EXTENSO") },
 ];

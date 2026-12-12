@@ -14,6 +14,7 @@ import type { Edit, FieldKind, InputProps, MaskResult } from "./types";
 export type { Edit, FieldKind, InputProps, MaskResult } from "./types";
 export { derivedFields, extensoOf, fieldKind, type DerivedField } from "./kinds";
 export { valorPorExtenso } from "./extenso";
+export { isProjectField, projectFieldValues, type ProjectFill } from "./project";
 export { missingFields, nextMissing } from "./missing";
 
 /** Date fields come filled with today and aren't saved with the person by default. */
